@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.9</title>
+  <title>マーブルインク・アート v1.10</title>
   <style>
     * {
       box-sizing: border-box;
@@ -510,7 +510,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.9</div>
+    <div class="app-title">マーブルインク・アート v1.10</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -520,7 +520,7 @@
   <!-- ホーム画面（背景に選択中の色がそのまま表示される） -->
   <div class="home-screen" id="homeScreen">
     <div class="home-card">
-      <h1 class="home-title">マーブルインク・アート v1.9</h1>
+      <h1 class="home-title">マーブルインク・アート v1.10</h1>
       <p class="home-subtitle">キャンパスの色・テーマ・太さをえらんでスタートしよう</p>
 
       <!-- ① キャンパスの色（白・黒・六角形パレット） -->
@@ -742,7 +742,7 @@
       }
     }
 
-    // 背景色を変更して即時反映
+    // 背景色を変更して即時反映（どのテーマでも背景＋インクを再描画）
     function setCanvasBgColor(hex) {
       canvasBgColor = hex.toUpperCase();
       currentBgDot.style.backgroundColor = canvasBgColor;
@@ -753,12 +753,9 @@
         cell.classList.toggle('selected', cell.dataset.hex === canvasBgColor);
       });
 
-      if (colorTheme === 'custom') {
-        splatterCanvas(true);
-      } else {
-        document.body.style.backgroundColor = canvasBgColor;
-        canvas.style.backgroundColor = canvasBgColor;
-      }
+      document.body.style.backgroundColor = canvasBgColor;
+      canvas.style.backgroundColor = canvasBgColor;
+      splatterCanvas();
     }
 
     function buildAllPalettes() {
@@ -792,7 +789,7 @@
       const idx = customSelectedColors.indexOf(hex);
       if (idx >= 0) {
         customSelectedColors.splice(idx, 1);
-        splatterCanvas(true);
+        splatterCanvas();
       } else {
         customSelectedColors.push(hex);
         dropSingleColorCluster(hex, 8);
@@ -846,20 +843,21 @@
       canvas.style.width = window.innerWidth + 'px';
       canvas.style.height = window.innerHeight + 'px';
 
-      splatterCanvas(colorTheme === 'custom');
+      splatterCanvas();
     }
 
-    function splatterCanvas(useCanvasBg = (colorTheme === 'custom')) {
+    function splatterCanvas() {
       const palette = getActivePalette();
 
       document.body.style.backgroundColor = canvasBgColor;
       canvas.style.backgroundColor = canvasBgColor;
 
-      ctx.fillStyle = (useCanvasBg || palette.length === 0) ? canvasBgColor : palette[0];
+      // どのテーマでもまずは選択したキャンパスの色（canvasBgColor）で塗る
+      ctx.fillStyle = canvasBgColor;
       ctx.fillRect(0, 0, width, height);
 
       if (palette.length > 0) {
-        if (useCanvasBg) {
+        if (colorTheme === 'custom') {
           const dropCount = 42;
           for (let i = 0; i < dropCount; i++) {
             const cx = Math.random() * width;
@@ -869,20 +867,21 @@
             drawInkDrop(cx, cy, r, color, 0.94);
           }
         } else {
-          const baseCount = 65;
+          // テーマ選択時（桜・原色・海など）もキャンパスの地色が見える余白を残して垂らす
+          const baseCount = 36;
           for (let i = 0; i < baseCount; i++) {
             const cx = Math.random() * width;
             const cy = Math.random() * height;
-            const r = Math.min(width, height) * (0.12 + Math.random() * 0.22);
+            const r = Math.min(width, height) * (0.09 + Math.random() * 0.16);
             const color = palette[Math.floor(Math.random() * palette.length)];
-            drawInkDrop(cx, cy, r, color, 0.94);
+            drawInkDrop(cx, cy, r, color, 0.92);
           }
 
-          const dropCount = 90;
+          const dropCount = 60;
           for (let i = 0; i < dropCount; i++) {
             const cx = Math.random() * width;
             const cy = Math.random() * height;
-            const r = Math.min(width, height) * (0.025 + Math.random() * 0.08);
+            const r = Math.min(width, height) * (0.025 + Math.random() * 0.075);
             const color = palette[Math.floor(Math.random() * palette.length)];
             drawInkDrop(cx, cy, r, color, 0.96);
           }
@@ -1111,11 +1110,10 @@
 
         if (colorTheme === 'custom') {
           homeHexWrap.classList.add('show');
-          splatterCanvas(true);
         } else {
           homeHexWrap.classList.remove('show');
-          splatterCanvas(false);
         }
+        splatterCanvas();
       });
     });
 
@@ -1128,7 +1126,7 @@
       customSelectedColors = [];
       document.getElementById('btnHomeBlackInk').classList.remove('active');
       syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
-      splatterCanvas(true);
+      splatterCanvas();
     });
 
     // ③ ホーム画面の太さ選択（ランダム対応）
