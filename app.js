@@ -65,7 +65,7 @@ let voicePaused = false;
 let voiceThreshold = 8;
 let wasVoiceActive = false;
 
-// 声紋リング（波紋）用の状態（ランダム位置＆インクと同じ有機的なランダム形状）
+// 声紋リング（波紋）用の状態（しきい値〜100で大きさに明確な幅を持たせる）
 let activeRings = [];
 let lastRingSpawnTime = 0;
 let lastRingColor = null;
@@ -244,7 +244,6 @@ function setPaletteTarget(target) {
   tabInkColor.classList.toggle('active', target === 'ink');
 
   if (target === 'ink') {
-    // 自分色インクを選ぶタブを開いたらテーマも自動で「自分色」にする
     if (colorTheme !== 'custom') {
       colorTheme = 'custom';
       document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(b => {
@@ -301,14 +300,12 @@ function handleSharedColorClick(hex) {
 }
 
 function buildAllPalettes() {
-  // ホーム画面の共通パレット（1つだけ）
   createHexPalette(sharedHexGrid, (hex) => {
     handleSharedColorClick(hex);
   });
   setCanvasBgColor('#FFFFFF', false);
   setPaletteTarget('bg');
 
-  // プレイ中「インクを足す（色えらび）」パレット
   createHexPalette(hexGrid, (hex) => {
     const idx = addSelectedColors.indexOf(hex);
     if (idx >= 0) {
@@ -580,14 +577,12 @@ function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
 
 /**
  * インクを落としたときと同じような、有機的でランダムなゆらぎの輪郭テーブルを生成
- * （規則的な星形ではなく、丸みのある不規則なインクの染み形状）
  */
 function createOrganicProfile(pointsCount = 16, variance = 0.24) {
   const raw = [];
   for (let i = 0; i < pointsCount; i++) {
     raw.push(1.0 + (Math.random() * 2 - 1) * variance);
   }
-  // 2回軽く平滑化してトゲを消し、インクらしい自然なゆらぎにする
   let cur = raw;
   for (let pass = 0; pass < 2; pass++) {
     const next = [];
@@ -602,7 +597,6 @@ function createOrganicProfile(pointsCount = 16, variance = 0.24) {
   return cur;
 }
 
-// 角度（-PI..PI）から滑らかなコサイン補間で輪郭倍率を取得
 function sampleOrganicProfile(profile, angle, rotationOffset) {
   const n = profile.length;
   let a = (angle + rotationOffset) % (Math.PI * 2);
@@ -621,7 +615,6 @@ function sampleOrganicProfile(profile, angle, rotationOffset) {
 function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile, rotationOffset) {
   if (!pixels) return;
 
-  // 輪郭の最大膨らみを考慮したバウンディングボックス
   const maxShape = 1.28;
   const outerBound = ringR * maxShape + bandHalfWidth;
   const minX = Math.max(0, Math.floor(cx - outerBound));
@@ -651,7 +644,6 @@ function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile,
 
       const dist = Math.sqrt(distSq);
       const angle = Math.atan2(dy, dx);
-      // その角度での波紋半径（インクの染みと同じランダムなゆらぎ）
       const shapeScale = sampleOrganicProfile(profile, angle, rotationOffset);
       const localRingR = ringR * shapeScale;
       const diff = Math.abs(dist - localRingR);
@@ -701,15 +693,16 @@ function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile,
   ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
 }
 
-// 前回とは違う色をパレットから選んで指定位置に1滴落とす
-function dropFreshCenterInk(cx, cy, intensity) {
+// 前回とは違う色をパレットから選んで指定位置に1滴落とす（ringLevel: 0.0〜1.0 に応じて滴サイズも変化）
+function dropFreshCenterInk(cx, cy, ringLevel) {
   const palette = getUsablePalette();
   let candidates = palette.filter(c => c !== lastRingColor);
   if (candidates.length === 0) candidates = palette;
   const nextColor = candidates[Math.floor(Math.random() * candidates.length)];
   lastRingColor = nextColor;
 
-  const r = Math.min(width, height) * (0.04 + intensity * 0.045);
+  // しきい値直後は小さく(1.2%)、80付近で約5.3%、100で6.7%の滴を落とす
+  const r = Math.min(width, height) * (0.012 + ringLevel * 0.055);
   drawInkDrop(cx, cy, r, nextColor, 0.96);
   syncImageBuffer();
 }
@@ -833,10 +826,19 @@ function voiceLoop() {
   }
   const centroidBin = magSum > 0 ? weightedSum / magSum : 25;
   const pitchNorm = Math.max(0, Math.min(1, (centroidBin - 6) / 60));
-  const rawIntensity = isLoud
+
+  // ライン用強度（従来の反応の良さを維持）
+  const rawLineIntensity = isLoud
     ? Math.min(1, (volumeLevel - voiceThreshold) / Math.max(12, 80 - voiceThreshold))
     : 0;
-  const intensity = isLoud ? Math.pow(rawIntensity, 0.72) : 0;
+  const lineIntensity = isLoud ? Math.pow(rawLineIntensity, 0.72) : 0;
+
+  // 波紋（声紋リング）用強度：しきい値〜100まで全域に幅広いサイズ差をつける
+  // （しきい値直後は小さく、80付近で従来の大きさ、100でさらにダイナミックに広がる）
+  const rawRingNorm = isLoud
+    ? Math.max(0, Math.min(1, (volumeLevel - voiceThreshold) / Math.max(10, 100 - voiceThreshold)))
+    : 0;
+  const ringLevel = isLoud ? Math.pow(rawRingNorm, 1.15) : 0;
 
   if (isLoud) {
     voiceDot.classList.add('active');
@@ -847,42 +849,50 @@ function voiceLoop() {
   }
 
   // =========================================
-  // パターンA：🌊 声紋リング（インクと同じ有機的なランダム形状の波紋）
+  // パターンA：🌊 声紋リング（しきい値〜100で模様の大きさに幅広いグラデーション）
   // =========================================
   if (voiceStyle === 'ring') {
     clearOverlay();
     const now = performance.now();
-    const maxScreenR = Math.hypot(width, height) * 0.45;
     const scale = width / window.innerWidth;
+    const minDim = Math.min(width, height);
 
     if (isLoud && (!wasVoiceActive || now - lastRingSpawnTime > 280)) {
       const rx = width * (0.15 + Math.random() * 0.70);
       const ry = height * (0.15 + Math.random() * 0.70);
 
-      dropFreshCenterInk(rx, ry, intensity);
+      // 音量に応じた大きさのインク滴を中心に落とす
+      dropFreshCenterInk(rx, ry, ringLevel);
 
-      // 声の高さでわずかにゆらぎの細かさを変えつつ、星にならない自然なランダム輪郭を生成
       const pointsCount = Math.round(12 + pitchNorm * 8);
-      const variance = 0.18 + intensity * 0.12;
-      const basePush = (10 + intensity * 20) * scale;
-      const bandW = (getCurrentBrushRadius() * 0.56) * scale;
+      const variance = 0.14 + ringLevel * 0.14;
       const baseRot = Math.random() * Math.PI * 2;
 
-      for (let k = 0; k < 3; k++) {
+      // 音量に応じて到達半径・リング数・押し出し強さ・バンド幅・減衰すべてを段階的に変化
+      const ringMaxR = minDim * (0.06 + ringLevel * 0.36);
+      const ringCount = ringLevel < 0.25 ? 1 : (ringLevel < 0.60 ? 2 : 3);
+      const ringGap = (12 + ringLevel * 26) * scale;
+      const basePush = (2.5 + ringLevel * 18.0) * scale;
+      const bandW = Math.max(8, getCurrentBrushRadius() * (0.22 + ringLevel * 0.42) * scale);
+      const ringSpeed = (2.8 + ringLevel * 11.5) * scale;
+      const decayRate = 0.92 + ringLevel * 0.045;
+
+      for (let k = 0; k < ringCount; k++) {
         activeRings.push({
           x: rx,
           y: ry,
-          r: (14 + k * 34) * scale,
-          maxR: maxScreenR,
-          speed: (7.5 + intensity * 11) * scale,
-          bandW: Math.max(14, bandW),
+          r: (6 + k * ringGap) * scale,
+          maxR: ringMaxR,
+          speed: ringSpeed,
+          bandW: bandW,
           strength: basePush * (1 - k * 0.16),
+          decay: decayRate,
           profile: createOrganicProfile(pointsCount, variance),
           rotationOffset: baseRot + k * 0.4
         });
       }
-      if (activeRings.length > 6) {
-        activeRings.splice(0, activeRings.length - 6);
+      if (activeRings.length > 8) {
+        activeRings.splice(0, activeRings.length - 8);
       }
       lastRingSpawnTime = now;
     }
@@ -899,9 +909,9 @@ function voiceLoop() {
         ring.rotationOffset
       );
       ring.r += ring.speed;
-      ring.strength *= 0.962;
+      ring.strength *= ring.decay;
 
-      if (ring.r > ring.maxR || ring.strength < 1.2) {
+      if (ring.r > ring.maxR || ring.strength < 0.9) {
         activeRings.splice(i, 1);
       }
     }
@@ -912,10 +922,10 @@ function voiceLoop() {
   // =========================================
   else if (voiceStyle === 'line') {
     const scale = width / window.innerWidth;
-    const speedX = (5.0 + intensity * 6.0) * scale;
+    const speedX = (5.0 + lineIntensity * 6.0) * scale;
     lineState.x += speedX;
 
-    const waveAmp = isLoud ? (height * (0.065 + intensity * 0.215)) : 0;
+    const waveAmp = isLoud ? (height * (0.065 + lineIntensity * 0.215)) : 0;
     const waveFreq = isLoud ? (0.24 + pitchNorm * 0.78) : 0;
     lineState.phase += waveFreq;
 
@@ -936,7 +946,7 @@ function voiceLoop() {
     if (lineState.prevPoints) {
       const baseRadius = getCurrentBrushRadius();
       const radius = isLoud
-        ? Math.max(36, baseRadius * (0.9 + intensity * 0.65))
+        ? Math.max(36, baseRadius * (0.9 + lineIntensity * 0.65))
         : Math.max(20, baseRadius * 0.45);
       const strength = isLoud ? 0.96 : 0.70;
 
@@ -959,7 +969,7 @@ function voiceLoop() {
       }
     }
 
-    drawLineIndicator(currentPoints, isLoud, intensity);
+    drawLineIndicator(currentPoints, isLoud, lineIntensity);
 
     lineState.prevPoints = currentPoints;
 
@@ -1098,7 +1108,6 @@ document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
     btn.classList.add('active');
     colorTheme = btn.dataset.theme;
 
-    // 「自分色」を選んだら左パレットを自動で「② 自分色インク」タブへ切り替え
     if (colorTheme === 'custom') {
       setPaletteTarget('ink');
     } else {
