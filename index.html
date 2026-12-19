@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.7</title>
+  <title>マーブルインク・アート v1.8</title>
   <style>
     * {
       box-sizing: border-box;
@@ -79,21 +79,21 @@
       max-width: 560px;
       max-height: calc(100vh - 32px);
       overflow-y: auto;
-      background: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.91);
       backdrop-filter: blur(14px);
       color: #1f2430;
       border-radius: 26px;
-      padding: 24px 22px 20px;
+      padding: 22px 20px 18px;
       box-shadow: 0 18px 46px rgba(0, 0, 0, 0.32);
       border: 1px solid rgba(255, 255, 255, 0.75);
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
       text-align: center;
     }
 
     .home-title {
-      font-size: 1.5rem;
+      font-size: 1.48rem;
       font-weight: 800;
       margin: 0;
       color: #1a202c;
@@ -101,15 +101,15 @@
     }
 
     .home-subtitle {
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       color: #4b5568;
-      margin: -10px 0 0;
+      margin: -8px 0 0;
     }
 
     .home-section {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
       text-align: left;
     }
 
@@ -118,6 +118,54 @@
       font-weight: 700;
       color: #3f485c;
       padding-left: 4px;
+    }
+
+    /* キャンパスの色（地の色）スウォッチ */
+    .canvas-bg-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 4px;
+    }
+
+    .bg-chip {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid #cbd5e1;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .bg-chip:active {
+      transform: scale(0.92);
+    }
+
+    .bg-chip.active {
+      border-color: #4f8cff;
+      box-shadow: 0 0 0 3px rgba(79, 140, 255, 0.35);
+      transform: scale(1.08);
+    }
+
+    .bg-color-picker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #3f485c;
+    }
+
+    .bg-color-picker {
+      width: 34px;
+      height: 34px;
+      border: none;
+      padding: 0;
+      border-radius: 50%;
+      background: transparent;
+      cursor: pointer;
     }
 
     .theme-grid {
@@ -131,14 +179,14 @@
       background: rgba(245, 247, 251, 0.92);
       color: #242b38;
       border-radius: 14px;
-      padding: 9px 6px;
+      padding: 8px 6px;
       font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
     }
 
@@ -197,8 +245,8 @@
       background: rgba(245, 247, 251, 0.92);
       color: #242b38;
       border-radius: 12px;
-      padding: 9px 8px;
-      font-size: 0.86rem;
+      padding: 9px 6px;
+      font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -227,7 +275,7 @@
       transform: scale(0.97);
     }
 
-    /* 下部コントロールエリア（▼ボタンで折りたたみ） */
+    /* 下部コントロールエリア（３タップで開閉） */
     .bottom-ui {
       position: fixed;
       bottom: 12px;
@@ -246,8 +294,8 @@
       background: rgba(20, 23, 32, 0.82);
       color: #ffffff;
       border-radius: 999px;
-      padding: 6px 18px;
-      font-size: 0.86rem;
+      padding: 7px 18px;
+      font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
       backdrop-filter: blur(10px);
@@ -449,7 +497,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.7</div>
+    <div class="app-title">マーブルインク・アート v1.8</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -459,11 +507,29 @@
   <!-- ホーム画面（背景に選択中の色がそのまま表示される） -->
   <div class="home-screen" id="homeScreen">
     <div class="home-card">
-      <h1 class="home-title">マーブルインク・アート v1.7</h1>
-      <p class="home-subtitle">背景と太さをえらんでスタートしよう</p>
+      <h1 class="home-title">マーブルインク・アート v1.8</h1>
+      <p class="home-subtitle">キャンパスの色・テーマ・太さをえらんでスタートしよう</p>
 
+      <!-- ① キャンパスの色（地の色） -->
       <div class="home-section">
-        <div class="home-section-label">① 背景・インクのテーマをえらぶ</div>
+        <div class="home-section-label">① キャンパスの色（背景のじの色）をえらぶ</div>
+        <div class="canvas-bg-row" id="canvasBgRow">
+          <button type="button" class="bg-chip active" data-bg="#FFFFFF" title="白" style="background-color:#FFFFFF;"></button>
+          <button type="button" class="bg-chip" data-bg="#14161F" title="黒" style="background-color:#14161F;"></button>
+          <button type="button" class="bg-chip" data-bg="#F5EFE0" title="生成り" style="background-color:#F5EFE0;"></button>
+          <button type="button" class="bg-chip" data-bg="#0F2540" title="ネイビー" style="background-color:#0F2540;"></button>
+          <button type="button" class="bg-chip" data-bg="#FFE4EC" title="淡ピンク" style="background-color:#FFE4EC;"></button>
+          <button type="button" class="bg-chip" data-bg="#E0F2FE" title="淡青" style="background-color:#E0F2FE;"></button>
+          <label class="bg-color-picker-wrap">
+            <span>自由：</span>
+            <input type="color" id="bgColorPicker" class="bg-color-picker" value="#FFFFFF">
+          </label>
+        </div>
+      </div>
+
+      <!-- ② インクのテーマ -->
+      <div class="home-section">
+        <div class="home-section-label">② インクのテーマをえらぶ</div>
         <div class="theme-grid" id="homeThemeGrid">
           <button type="button" class="theme-btn active" data-theme="custom">
             <span class="theme-swatch" style="background: linear-gradient(90deg, #fff, #f3f4f6);"></span>
@@ -506,12 +572,14 @@
         <div class="hex-selected-preview" id="homeHexPreview"></div>
       </div>
 
+      <!-- ③ まぜる太さ（ランダム追加） -->
       <div class="home-section">
-        <div class="home-section-label">② まぜる太さをえらぶ</div>
+        <div class="home-section-label">③ まぜる太さをえらぶ</div>
         <div class="brush-row" id="homeBrushRow">
           <button type="button" class="brush-btn" data-brush="36">細</button>
           <button type="button" class="brush-btn active" data-brush="65">中</button>
           <button type="button" class="brush-btn" data-brush="105">太</button>
+          <button type="button" class="brush-btn" data-brush="random">ランダム</button>
         </div>
       </div>
 
@@ -519,7 +587,7 @@
     </div>
   </div>
 
-  <!-- プレイ画面下部UI（▼ボタンでメニューを開閉） -->
+  <!-- プレイ画面下部UI（３タップでメニューを開閉） -->
   <div class="bottom-ui" id="bottomUi" style="display: none;">
     <!-- プレイ中の六角形カラーパレット（インクを足す用） -->
     <div class="hex-panel" id="hexPanel">
@@ -542,9 +610,9 @@
       <button type="button" id="btnHome" class="ctrl-btn btn-home">ホームへ戻る</button>
     </div>
 
-    <!-- ▼ トグルボタン -->
+    <!-- ３タップでメニューボタン -->
     <button type="button" id="btnToggleMenu" class="menu-toggle-btn">
-      <span id="menuArrow">▲</span> メニュー
+      <span id="menuBtnLabel">３タップでメニュー</span>
     </button>
   </div>
 
@@ -559,7 +627,8 @@
     const bottomUi = document.getElementById('bottomUi');
     const controlsMenu = document.getElementById('controlsMenu');
     const btnToggleMenu = document.getElementById('btnToggleMenu');
-    const menuArrow = document.getElementById('menuArrow');
+    const menuBtnLabel = document.getElementById('menuBtnLabel');
+    const bgColorPicker = document.getElementById('bgColorPicker');
 
     const hexPanel = document.getElementById('hexPanel');
     const hexGrid = document.getElementById('hexGrid');
@@ -567,10 +636,15 @@
     const btnApplyHex = document.getElementById('btnApplyHex');
 
     // 設定パラメータ
-    let brushRadius = 65;
+    let brushMode = '65';          // '36' | '65' | '105' | 'random'
     let colorTheme = 'custom';
+    let canvasBgColor = '#FFFFFF'; // キャンパスの地の色
     let menuOpen = false;
     let isPlaying = false;
+
+    // ３タップ判定用
+    let menuTapCount = 0;
+    let menuTapTimer = null;
 
     const PALETTES = {
       primary: ['#E60012', '#0068B7', '#FFD900', '#009944', '#FF7F00', '#7E2FA0'],
@@ -591,6 +665,14 @@
     let pixels = null;
     let tempPixels = null;
     const activePointers = new Map();
+
+    // 現在のブラシ半径を返す（ランダム対応）
+    function getCurrentBrushRadius() {
+      if (brushMode === 'random') {
+        return 26 + Math.random() * 89;
+      }
+      return Number(brushMode);
+    }
 
     // 六角形パレット生成の共通関数
     function createHexPalette(containerEl, onToggleColor) {
@@ -633,22 +715,18 @@
     }
 
     function buildAllPalettes() {
-      // ホーム画面「自分色」パレット：色を選ぶたびにその場で背景へ垂らす
       createHexPalette(homeHexGrid, (hex) => {
         const idx = customSelectedColors.indexOf(hex);
         if (idx >= 0) {
           customSelectedColors.splice(idx, 1);
-          // 選択を解除した場合は残りの色で白ベースから描き直す
           splatterCanvas(true);
         } else {
           customSelectedColors.push(hex);
-          // 追加した色をその都度背景へポタッと垂らす
           dropSingleColorCluster(hex, 8);
         }
         syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
       });
 
-      // プレイ中「インクを足す」パレット
       createHexPalette(hexGrid, (hex) => {
         const idx = addSelectedColors.indexOf(hex);
         if (idx >= 0) {
@@ -712,14 +790,17 @@
     }
 
     // キャンバス全体をテーマの色で初期化
-    function splatterCanvas(whiteBase = (colorTheme === 'custom')) {
+    function splatterCanvas(useCanvasBg = (colorTheme === 'custom')) {
       const palette = getActivePalette();
 
-      ctx.fillStyle = (whiteBase || palette.length === 0) ? '#FFFFFF' : palette[0];
+      document.body.style.backgroundColor = canvasBgColor;
+      canvas.style.backgroundColor = canvasBgColor;
+
+      ctx.fillStyle = (useCanvasBg || palette.length === 0) ? canvasBgColor : palette[0];
       ctx.fillRect(0, 0, width, height);
 
       if (palette.length > 0) {
-        if (whiteBase) {
+        if (useCanvasBg) {
           const dropCount = 42;
           for (let i = 0; i < dropCount; i++) {
             const cx = Math.random() * width;
@@ -752,7 +833,6 @@
       syncImageBuffer();
     }
 
-    // 指定された1色を現在の背景にその都度垂らす
     function dropSingleColorCluster(hex, count = 8) {
       for (let i = 0; i < count; i++) {
         const cx = Math.random() * width;
@@ -902,8 +982,9 @@
       const prev = activePointers.get(e.pointerId);
       const curr = toCanvasCoord(e.clientX, e.clientY);
 
+      const currentRadius = getCurrentBrushRadius();
       const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
-      const stepSize = Math.max(4, brushRadius * (width / window.innerWidth) * 0.22);
+      const stepSize = Math.max(4, currentRadius * (width / window.innerWidth) * 0.22);
       const steps = Math.max(1, Math.ceil(dist / stepSize));
 
       for (let s = 1; s <= steps; s++) {
@@ -913,7 +994,7 @@
         const y0 = prev.y + (curr.y - prev.y) * t0;
         const x1 = prev.x + (curr.x - prev.x) * t1;
         const y1 = prev.y + (curr.y - prev.y) * t1;
-        smearInk(x0, y0, x1, y1, brushRadius, 0.9);
+        smearInk(x0, y0, x1, y1, currentRadius, 0.9);
       }
 
       activePointers.set(e.pointerId, curr);
@@ -929,21 +1010,64 @@
     window.addEventListener('pointercancel', handlePointerUp);
     window.addEventListener('resize', resize);
 
-    // メニュー開閉（▼ボタン）
+    // メニュー開閉（閉じているときは３タップで開く、開いているときは１タップで閉じる）
     function setMenuOpen(open) {
       menuOpen = open;
       controlsMenu.classList.toggle('open', menuOpen);
-      menuArrow.textContent = menuOpen ? '▼' : '▲';
+      menuBtnLabel.textContent = menuOpen ? '▼ メニューをとじる' : '３タップでメニュー';
       if (!menuOpen) {
         hexPanel.classList.remove('show');
       }
     }
 
     btnToggleMenu.addEventListener('click', () => {
-      setMenuOpen(!menuOpen);
+      if (menuOpen) {
+        setMenuOpen(false);
+        return;
+      }
+
+      menuTapCount++;
+      clearTimeout(menuTapTimer);
+
+      if (menuTapCount >= 3) {
+        menuTapCount = 0;
+        setMenuOpen(true);
+      } else {
+        menuTapTimer = setTimeout(() => {
+          menuTapCount = 0;
+        }, 1200);
+      }
     });
 
-    // ホーム画面のテーマ選択（その場で後ろの背景へ即時反映）
+    // キャンパスの色（地の色）スウォッチ選択
+    document.querySelectorAll('#canvasBgRow .bg-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#canvasBgRow .bg-chip').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        canvasBgColor = btn.dataset.bg;
+        bgColorPicker.value = canvasBgColor;
+        if (colorTheme === 'custom') {
+          splatterCanvas(true);
+        } else {
+          document.body.style.backgroundColor = canvasBgColor;
+          canvas.style.backgroundColor = canvasBgColor;
+        }
+      });
+    });
+
+    // キャンパスの色（自由カラーピッカー）
+    bgColorPicker.addEventListener('input', (e) => {
+      document.querySelectorAll('#canvasBgRow .bg-chip').forEach(b => b.classList.remove('active'));
+      canvasBgColor = e.target.value;
+      if (colorTheme === 'custom') {
+        splatterCanvas(true);
+      } else {
+        document.body.style.backgroundColor = canvasBgColor;
+        canvas.style.backgroundColor = canvasBgColor;
+      }
+    });
+
+    // ホーム画面のテーマ選択
     document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(b => b.classList.remove('active'));
@@ -967,16 +1091,16 @@
       splatterCanvas(true);
     });
 
-    // ホーム画面の太さ選択
+    // ホーム画面の太さ選択（ランダム対応）
     document.querySelectorAll('#homeBrushRow .brush-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#homeBrushRow .brush-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        brushRadius = Number(btn.dataset.brush);
+        brushMode = btn.dataset.brush;
       });
     });
 
-    // スタートボタン（今の背景のままプレイ開始）
+    // スタートボタン
     document.getElementById('btnStart').addEventListener('click', () => {
       homeScreen.classList.add('hidden');
       bottomUi.style.display = 'flex';
@@ -993,7 +1117,7 @@
       homeScreen.classList.remove('hidden');
     });
 
-    // プレイ中：インクを足すボタン（現在の色を初期選択にして六角形パレットを開く）
+    // プレイ中：インクを足すボタン
     document.getElementById('btnDrop').addEventListener('click', () => {
       addSelectedColors = [...getActivePalette()];
       syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
