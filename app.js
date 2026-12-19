@@ -671,11 +671,9 @@ function voiceLoop() {
     const scale = width / window.innerWidth;
 
     if (isLoud && (!wasVoiceActive || now - lastRingSpawnTime > 280)) {
-      // 画面内のランダムな位置（端すぎない 15%〜85% の範囲）に決定
       const rx = width * (0.15 + Math.random() * 0.70);
       const ry = height * (0.15 + Math.random() * 0.70);
 
-      // 中心に前回とは違う色のインクを1滴落としてから波紋で広げる
       dropFreshCenterInk(rx, ry, intensity);
 
       const petals = Math.round(4 + pitchNorm * 10);
@@ -733,7 +731,6 @@ function voiceLoop() {
     const speedX = (5.0 + intensity * 4.5) * scale;
     lineState.x += speedX;
 
-    // 無音時は振幅0（5本ともまっすぐ横一直線）、発声時は音量に応じた高さ＆声の高さに応じた周期
     const waveAmp = isLoud ? (14 + intensity * (height * 0.11)) : 0;
     const waveFreq = isLoud ? (0.18 + pitchNorm * 0.68) : 0;
     lineState.phase += waveFreq;
@@ -771,7 +768,6 @@ function voiceLoop() {
 
     lineState.prevPoints = currentPoints;
 
-    // 右端まで行ったら左端から繰り返す
     if (lineState.x > width) {
       resetLineState();
     }
