@@ -1,4 +1,5 @@
-import { FilesetResolver, FaceLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+(function() {
+// MediaPipe はカメラ許可後に動的 import で読み込みます
 
 const gazeVideo = document.getElementById('gazeVideo');
 const gazeHud = document.getElementById('gazeHud');
@@ -83,6 +84,9 @@ async function ensureModel() {
   if (faceLandmarker) return faceLandmarker;
   if (!modelLoadingPromise) {
     modelLoadingPromise = (async () => {
+      const { FilesetResolver, FaceLandmarker } = await import(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs'
+      );
       const vision = await FilesetResolver.forVisionTasks(
         'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
       );
@@ -410,9 +414,17 @@ async function start() {
     gazeLoop();
     return true;
   } catch (err) {
-    console.error(err);
+    console.error('[GazeEngine]', err);
     stop();
-    if (app) app.showToast('カメラの使用が許可されませんでした', true);
+    if (app) {
+      if (location.protocol === 'file:') {
+        app.showToast('ローカルファイル(file://)ではカメラが使えません。GitHub Pages(HTTPS)で開いてください', true);
+      } else if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
+        app.showToast('カメラの使用が許可されませんでした。ブラウザの設定を確認してください', true);
+      } else {
+        app.showToast('視線入力の起動に失敗しました: ' + (err && err.message ? err.message : '通信環境を確認してください'), true);
+      }
+    }
     return false;
   }
 }
@@ -472,3 +484,5 @@ window.GazeEngine = {
   stop,
   resetCalibration
 };
+
+})();
