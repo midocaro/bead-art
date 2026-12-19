@@ -40,7 +40,10 @@ const btnCurtainWhite = document.getElementById('btnCurtainWhite');
 const btnCurtainBlack = document.getElementById('btnCurtainBlack');
 const btnCloseCurtain = document.getElementById('btnCloseCurtain');
 const btnApplyCurtain = document.getElementById('btnApplyCurtain');
+const curtainPanelTitle = document.getElementById('curtainPanelTitle');
+const curtainColorLabel = document.getElementById('curtainColorLabel');
 const btnCurtainOpen = document.getElementById('btnCurtainOpen');
+const btnPaintOpen = document.getElementById('btnPaintOpen');
 const btnCurtainRemove = document.getElementById('btnCurtainRemove');
 const curtainOpacityLabel = document.getElementById('curtainOpacityLabel');
 const curtainOpacitySlider = document.getElementById('curtainOpacitySlider');
@@ -115,8 +118,10 @@ let customSelectedColors = [];
 let addSelectedColors = [];
 let overrideInkPalette = null; // メニュー内「インクを足す（色えらび）」で指定した色
 
-// 幕（スクラッチ層）状態
+// 幕（スクラッチ層）＆ なぞって描く（上描き層）状態
 let curtainActive = false;
+let curtainMode = 'scratch'; // 'scratch'（幕を削る） | 'paint'（作品の上に好きな色で描く）
+let curtainPickerMode = 'scratch'; // パレットを開いたときの目的
 let curtainColor = '#000000';
 let curtainOpacity = 1.0;
 
@@ -162,16 +167,24 @@ function setCurtainPickerColor(hex) {
 function updateCurtainUI() {
   curtainCanvas.classList.toggle('show', curtainActive);
   curtainCanvas.style.opacity = curtainOpacity;
-  btnCurtainOpen.textContent = curtainActive ? '🎭 幕をかけ直す' : '🎭 幕をかける';
+  const isScratch = curtainActive && curtainMode === 'scratch';
+  const isPaint = curtainActive && curtainMode === 'paint';
+
+  btnCurtainOpen.textContent = isScratch ? '🎭 幕をかけ直す' : '🎭 幕をかける';
+  btnPaintOpen.textContent = isPaint ? '🖌️ 色をかえる' : '🖌️ なぞって描く';
+
   btnCurtainRemove.style.display = curtainActive ? 'inline-block' : 'none';
+  btnCurtainRemove.textContent = isPaint ? '描いたのを消す' : '幕をはがす';
   curtainOpacityLabel.style.display = curtainActive ? 'inline-block' : 'none';
+  curtainOpacityLabel.textContent = isPaint ? '描く濃さ' : '幕の濃さ';
   curtainOpacitySlider.style.display = curtainActive ? 'inline-block' : 'none';
-  // 幕をかけている間はメニュー外の「🎨 インクを足す」ボタンを隠す
+  // 幕／お絵かき中はメニュー外の「🎨 インクを足す」ボタンを隠す
   btnQuickDrop.style.display = curtainActive ? 'none' : 'flex';
 }
 
 function applyCurtain(colorHex) {
   curtainColor = colorHex.toUpperCase();
+  curtainMode = 'scratch';
   curtainActive = true;
   curtainCtx.save();
   curtainCtx.globalCompositeOperation = 'source-over';
@@ -182,8 +195,23 @@ function applyCurtain(colorHex) {
   updateCurtainUI();
 }
 
+function startPaintLayer(colorHex) {
+  curtainColor = colorHex.toUpperCase();
+  const wasPaint = curtainActive && curtainMode === 'paint';
+  curtainMode = 'paint';
+  curtainActive = true;
+  if (!wasPaint) {
+    curtainCtx.save();
+    curtainCtx.globalCompositeOperation = 'source-over';
+    curtainCtx.clearRect(0, 0, curtainCanvas.width, curtainCanvas.height);
+    curtainCtx.restore();
+  }
+  updateCurtainUI();
+}
+
 function removeCurtain() {
   curtainActive = false;
+  curtainMode = 'scratch';
   curtainCtx.clearRect(0, 0, curtainCanvas.width, curtainCanvas.height);
   updateCurtainUI();
 }
@@ -201,18 +229,31 @@ function scratchCurtainStroke(x0, y0, x1, y1, radius) {
   const steps = Math.max(1, Math.ceil(dist / Math.max(3, r * 0.32)));
 
   curtainCtx.save();
-  curtainCtx.globalCompositeOperation = 'destination-out';
-  for (let s = 0; s <= steps; s++) {
-    const t = steps === 0 ? 1 : s / steps;
-    const px = x0 + dx * t;
-    const py = y0 + dy * t;
-    const grad = curtainCtx.createRadialGradient(px, py, r * 0.45, px, py, r);
-    grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
-    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    curtainCtx.fillStyle = grad;
-    curtainCtx.beginPath();
-    curtainCtx.arc(px, py, r, 0, Math.PI * 2);
-    curtainCtx.fill();
+  if (curtainMode === 'paint') {
+    curtainCtx.globalCompositeOperation = 'source-over';
+    curtainCtx.fillStyle = curtainColor;
+    for (let s = 0; s <= steps; s++) {
+      const t = steps === 0 ? 1 : s / steps;
+      const px = x0 + dx * t;
+      const py = y0 + dy * t;
+      curtainCtx.beginPath();
+      curtainCtx.arc(px, py, r * 0.75, 0, Math.PI * 2);
+      curtainCtx.fill();
+    }
+  } else {
+    curtainCtx.globalCompositeOperation = 'destination-out';
+    for (let s = 0; s <= steps; s++) {
+      const t = steps === 0 ? 1 : s / steps;
+      const px = x0 + dx * t;
+      const py = y0 + dy * t;
+      const grad = curtainCtx.createRadialGradient(px, py, r * 0.45, px, py, r);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      curtainCtx.fillStyle = grad;
+      curtainCtx.beginPath();
+      curtainCtx.arc(px, py, r, 0, Math.PI * 2);
+      curtainCtx.fill();
+    }
   }
   curtainCtx.restore();
 }
@@ -223,9 +264,15 @@ function scratchCurtainStroke(x0, y0, x1, y1, radius) {
 function scratchCurtainOrganicBlob(cx, cy, r, profile, rotationOffset) {
   if (!curtainActive) return;
   curtainCtx.save();
-  curtainCtx.globalCompositeOperation = 'destination-out';
-  curtainCtx.filter = 'blur(3px)';
-  curtainCtx.fillStyle = '#000000';
+  if (curtainMode === 'paint') {
+    curtainCtx.globalCompositeOperation = 'source-over';
+    curtainCtx.filter = 'blur(2px)';
+    curtainCtx.fillStyle = curtainColor;
+  } else {
+    curtainCtx.globalCompositeOperation = 'destination-out';
+    curtainCtx.filter = 'blur(3px)';
+    curtainCtx.fillStyle = '#000000';
+  }
   curtainCtx.beginPath();
   const steps = profile.length;
   for (let i = 0; i <= steps; i++) {
@@ -1488,9 +1535,25 @@ btnApplyHex.addEventListener('click', () => {
   }
 });
 
-// 幕（スクラッチ層）メニュー操作
+// 幕（スクラッチ層）＆ なぞって描く（上描き層）メニュー操作
 btnCurtainOpen.addEventListener('click', () => {
   hexPanel.classList.remove('show');
+  curtainPickerMode = 'scratch';
+  curtainPanelTitle.textContent = '幕（スクラッチ層）の色をえらぼう';
+  curtainColorLabel.textContent = '選択中の幕の色：';
+  btnApplyCurtain.textContent = 'この色で幕をかける';
+  btnApplyCurtain.className = 'ctrl-btn btn-curtain';
+  setCurtainPickerColor(curtainColor);
+  curtainPanel.classList.add('show');
+});
+
+btnPaintOpen.addEventListener('click', () => {
+  hexPanel.classList.remove('show');
+  curtainPickerMode = 'paint';
+  curtainPanelTitle.textContent = '作品の上になぞって描く色をえらぼう';
+  curtainColorLabel.textContent = '選択中の描く色：';
+  btnApplyCurtain.textContent = 'この色でなぞって描く';
+  btnApplyCurtain.className = 'ctrl-btn btn-paint';
   setCurtainPickerColor(curtainColor);
   curtainPanel.classList.add('show');
 });
@@ -1504,13 +1567,19 @@ btnCurtainBlack.addEventListener('click', () => setCurtainPickerColor('#000000')
 
 btnApplyCurtain.addEventListener('click', () => {
   curtainPanel.classList.remove('show');
-  applyCurtain(curtainColor);
-  showToast('幕をかけました！なぞって削ろう');
+  if (curtainPickerMode === 'paint') {
+    startPaintLayer(curtainColor);
+    showToast('なぞって描くモード！作品の上を描こう');
+  } else {
+    applyCurtain(curtainColor);
+    showToast('幕をかけました！なぞって削ろう');
+  }
 });
 
 btnCurtainRemove.addEventListener('click', () => {
+  const wasPaint = curtainMode === 'paint';
   removeCurtain();
-  showToast('幕をはがしました');
+  showToast(wasPaint ? '描いた線を消しました' : '幕をはがしました');
 });
 
 curtainOpacitySlider.addEventListener('input', (e) => {

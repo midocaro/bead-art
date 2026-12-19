@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v3.9</title>
-  <link rel="stylesheet" href="style.css?v=3.9">
+  <title>マーブルインク・アート v4.0</title>
+  <link rel="stylesheet" href="style.css?v=4.0">
 </head>
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v3.9</div>
+    <div class="app-title">マーブルインク・アート v4.0</div>
   </div>
 
   <!-- 声モード用ミニ音量メーター -->
@@ -59,7 +59,7 @@
     <div class="home-card">
       <div class="home-top-bar">
         <div class="home-title-group">
-          <h1 class="home-title">マーブルインク・アート v3.9</h1>
+          <h1 class="home-title">マーブルインク・アート v4.0</h1>
           <p class="home-subtitle">季節（1月〜12月）や自分色で、掲示物・カード用のオリジナル背景を作ろう</p>
         </div>
         <button type="button" id="btnStart" class="btn-start">スタート ▶</button>
@@ -220,15 +220,15 @@
       </div>
     </div>
 
-    <!-- 幕の色えらびパレット（六角形カラーパレット） -->
+    <!-- 幕／お絵かきレイヤーの色えらびパレット（六角形カラーパレット） -->
     <div class="hex-panel" id="curtainPanel">
       <div class="hex-panel-header">
-        <span>幕（スクラッチ層）の色をえらぼう</span>
+        <span id="curtainPanelTitle">幕（スクラッチ層）の色をえらぼう</span>
         <button type="button" id="btnCloseCurtain" class="ctrl-btn btn-close-hex">閉じる</button>
       </div>
       <div class="hex-grid" id="curtainHexGrid"></div>
       <div class="curtain-panel-preview">
-        <span>選択中の幕の色：</span>
+        <span id="curtainColorLabel">選択中の幕の色：</span>
         <span id="curtainColorDot" class="preview-dot" style="background:#000000;"></span>
       </div>
       <div class="hex-actions">
@@ -262,7 +262,8 @@
 
       <div class="curtain-menu-controls" id="curtainMenuControls">
         <button type="button" id="btnCurtainOpen" class="ctrl-btn btn-curtain">🎭 幕をかける</button>
-        <span class="sens-label" id="curtainOpacityLabel" style="display:none;">幕の濃さ</span>
+        <button type="button" id="btnPaintOpen" class="ctrl-btn btn-paint">🖌️ なぞって描く</button>
+        <span class="sens-label" id="curtainOpacityLabel" style="display:none;">濃さ</span>
         <input type="range" id="curtainOpacitySlider" class="sens-slider" min="15" max="100" value="100" style="display:none;">
         <button type="button" id="btnCurtainRemove" class="ctrl-btn btn-curtain-remove" style="display:none;">幕をはがす</button>
       </div>
@@ -280,7 +281,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=3.9"></script>
-  <script src="gaze.js?v=3.9"></script>
+  <script src="app.js?v=4.0"></script>
+  <script src="gaze.js?v=4.0"></script>
 </body>
 </html>
