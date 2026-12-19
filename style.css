@@ -633,9 +633,9 @@ button.ctrl-btn:active {
 }
 
 button.btn-style-toggle { background: #0ea5e9; }
-button.btn-recalib { background: #0ea5e9; }
-button.btn-marker { background: #6366f1; }
-button.btn-marker.off { background: #6b7280; }
+button.ctrl-btn.btn-recalib { background: #0ea5e9; color: #ffffff; }
+button.ctrl-btn.btn-marker { background: #6366f1; color: #ffffff; }
+button.ctrl-btn.btn-marker.off { background: #6b7280; color: #ffffff; }
 button.btn-pause { background: #f59e0b; }
 button.btn-pause.paused { background: #10b981; }
 button.btn-drop { background: #a55eea; }
@@ -815,4 +815,45 @@ button.btn-close-hex { background: #d1d5db; color: #1f2430; padding: 5px 10px; f
     padding: 8px 16px;
     font-size: 0.84rem;
   }
+}
+
+
+/* 視線モード：右上ミニカメラ確認枠（ミラー表示・iPadフレーム停止防止） */
+.gaze-cam-box {
+  position: fixed;
+  top: 50px;
+  right: 16px;
+  width: 96px;
+  height: 72px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.55);
+  background: #000000;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  z-index: 20;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease;
+}
+
+.gaze-cam-box.show {
+  opacity: 0.92;
+  visibility: visible;
+}
+
+.gaze-cam-box.mini-hidden {
+  /* 非表示設定でもiOS Safariでデコードが止まらないよう極小透過で残す */
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  border: none;
+}
+
+#gazeVideo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  display: block;
 }
