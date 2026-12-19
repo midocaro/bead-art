@@ -458,20 +458,32 @@ function dropSingleColorCluster(hex, count = 8) {
   syncImageBuffer();
 }
 
-function drawInkDrop(cx, cy, r, color, alpha) {
+function drawInkDrop(cx, cy, r, color, alpha, profile = null, rotationOffset = 0) {
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = color;
   ctx.beginPath();
 
-  const steps = 20;
-  for (let i = 0; i <= steps; i++) {
-    const angle = (i / steps) * Math.PI * 2;
-    const wobble = 0.88 + Math.random() * 0.24;
-    const px = cx + Math.cos(angle) * r * wobble;
-    const py = cy + Math.sin(angle) * r * wobble;
-    if (i === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+  if (profile && profile.length > 0) {
+    const steps = profile.length;
+    for (let i = 0; i <= steps; i++) {
+      const angle = (i / steps) * Math.PI * 2;
+      const scale = sampleOrganicProfile(profile, angle, rotationOffset);
+      const px = cx + Math.cos(angle) * r * scale;
+      const py = cy + Math.sin(angle) * r * scale;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  } else {
+    const steps = 24;
+    for (let i = 0; i <= steps; i++) {
+      const angle = (i / steps) * Math.PI * 2;
+      const wobble = 0.88 + Math.random() * 0.24;
+      const px = cx + Math.cos(angle) * r * wobble;
+      const py = cy + Math.sin(angle) * r * wobble;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
   }
   ctx.closePath();
   ctx.fill();
@@ -582,30 +594,97 @@ function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
   ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
 }
 
-function createOrganicProfile(pointsCount = 16, variance = 0.24) {
-  const raw = [];
+/**
+ * 不規則にゆがんだ有機的なインク溜まり輪郭を生成（円にも規則的な星形にもならない）
+ */
+function createOrganicProfile(pointsCount = 64, irregularity = 1.0) {
+  const TWO_PI = Math.PI * 2;
+  const axisAngle = Math.random() * TWO_PI;
+  const aspect = (0.10 + Math.random() * 0.16) * irregularity;
+
+  // 角度ワープで回転対称性を崩し、星形・花びら形になるのを防ぐ
+  const warpAmp = 0.18 + Math.random() * 0.22;
+  const warpPh = Math.random() * TWO_PI;
+  const warpFreq = Math.random() < 0.5 ? 1 : 2;
+
+  const f1 = Math.random() < 0.5 ? 2 : 3;
+  const a1 = (0.14 + Math.random() * 0.10) * irregularity;
+  const p1 = Math.random() * TWO_PI;
+
+  const f2 = f1 === 2 ? 3 : (Math.random() < 0.5 ? 2 : 4);
+  const a2 = (0.09 + Math.random() * 0.08) * irregularity;
+  const p2 = Math.random() * TWO_PI;
+
+  const f3 = Math.random() < 0.5 ? 4 : 5;
+  const a3 = (0.04 + Math.random() * 0.05) * irregularity;
+  const p3 = Math.random() * TWO_PI;
+
+  const raw = new Array(pointsCount);
+  let sum = 0;
   for (let i = 0; i < pointsCount; i++) {
-    raw.push(1.0 + (Math.random() * 2 - 1) * variance);
+    const ang = (i / pointsCount) * TWO_PI;
+    const wAng = ang + warpAmp * Math.sin(warpFreq * ang + warpPh);
+    const val = 1.0
+      + aspect * Math.cos(2 * (ang - axisAngle))
+      + a1 * Math.sin(f1 * wAng + p1)
+      + a2 * Math.sin(f2 * wAng + p2)
+      + a3 * Math.sin(f3 * wAng + p3);
+    raw[i] = val;
+    sum += val;
   }
-  let cur = raw;
-  for (let pass = 0; pass < 2; pass++) {
-    const next = [];
-    for (let i = 0; i < pointsCount; i++) {
-      const prev = cur[(i - 1 + pointsCount) % pointsCount];
-      const mid  = cur[i];
-      const nxt  = cur[(i + 1) % pointsCount];
-      next.push(prev * 0.25 + mid * 0.5 + nxt * 0.25);
-    }
-    cur = next;
+
+  const mean = sum / pointsCount;
+  let maxDev = 1e-6;
+  for (let i = 0; i < pointsCount; i++) {
+    raw[i] -= mean;
+    const d = Math.abs(raw[i]);
+    if (d > maxDev) maxDev = d;
   }
-  return cur;
+
+  // 円に見えないだけの十分なゆらぎ幅を確保しつつ、極端な歪みも抑える
+  const clampedIrr = Math.max(0.6, Math.min(1.15, irregularity));
+  const targetMinDev = 0.24 * clampedIrr;
+  const targetMaxDev = 0.42 * clampedIrr;
+  let scale = 1.0;
+  if (maxDev < targetMinDev) scale = targetMinDev / maxDev;
+  else if (maxDev > targetMaxDev) scale = targetMaxDev / maxDev;
+
+  for (let i = 0; i < pointsCount; i++) {
+    raw[i] = 1.0 + raw[i] * scale;
+  }
+  return raw;
+}
+
+// 2重目・3重目の波紋も同じベース形状を引き継ぎながら、わずかに表情を揺らす
+function evolveOrganicProfile(profile, amount = 0.05) {
+  if (amount <= 0) return profile.slice();
+  const n = profile.length;
+  const TWO_PI = Math.PI * 2;
+  const ph1 = Math.random() * TWO_PI;
+  const ph2 = Math.random() * TWO_PI;
+  const out = new Array(n);
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * TWO_PI;
+    const delta = amount * (0.65 * Math.sin(2 * ang + ph1) + 0.35 * Math.sin(3 * ang + ph2));
+    out[i] = Math.max(0.55, Math.min(1.48, profile[i] + delta));
+  }
+  return out;
+}
+
+function getProfileMax(profile) {
+  let m = 1.0;
+  for (let i = 0; i < profile.length; i++) {
+    if (profile[i] > m) m = profile[i];
+  }
+  return m;
 }
 
 function sampleOrganicProfile(profile, angle, rotationOffset) {
   const n = profile.length;
-  let a = (angle + rotationOffset) % (Math.PI * 2);
-  if (a < 0) a += Math.PI * 2;
-  const f = (a / (Math.PI * 2)) * n;
+  const TWO_PI = Math.PI * 2;
+  let a = (angle + rotationOffset) % TWO_PI;
+  if (a < 0) a += TWO_PI;
+  const f = (a / TWO_PI) * n;
   const i0 = Math.floor(f) % n;
   const i1 = (i0 + 1) % n;
   const t = f - Math.floor(f);
@@ -613,11 +692,14 @@ function sampleOrganicProfile(profile, angle, rotationOffset) {
   return profile[i0] * (1 - mu) + profile[i1] * mu;
 }
 
-function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile, rotationOffset) {
+function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile, rotationOffset, maxScale = 1.45) {
   if (!pixels) return;
 
-  const maxShape = 1.28;
-  const outerBound = ringR * maxShape + bandHalfWidth;
+  const n = profile.length;
+  const TWO_PI = Math.PI * 2;
+  const invTwoDTheta = n / (4 * Math.PI); // 中心差分 1 / (2 * dθ)
+
+  const outerBound = ringR * (maxScale + 0.04) + bandHalfWidth;
   const minX = Math.max(0, Math.floor(cx - outerBound));
   const maxX = Math.min(width - 1, Math.ceil(cx + outerBound));
   const minY = Math.max(0, Math.floor(cy - outerBound));
@@ -645,18 +727,41 @@ function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile,
 
       const dist = Math.sqrt(distSq);
       const angle = Math.atan2(dy, dx);
-      const shapeScale = sampleOrganicProfile(profile, angle, rotationOffset);
+
+      let a = (angle + rotationOffset) % TWO_PI;
+      if (a < 0) a += TWO_PI;
+      const f = (a / TWO_PI) * n;
+      const i0 = Math.floor(f) % n;
+      const i1 = (i0 + 1) % n;
+      const t = f - Math.floor(f);
+      const mu = (1 - Math.cos(t * Math.PI)) * 0.5;
+      const shapeScale = profile[i0] * (1 - mu) + profile[i1] * mu;
+
       const localRingR = ringR * shapeScale;
       const diff = Math.abs(dist - localRingR);
 
       if (diff < bandHalfWidth) {
         const bandNorm = 1 - diff / bandHalfWidth;
-        const pull = bandNorm * bandNorm * pushStrength * (0.85 + 0.3 * shapeScale);
+        // 張り出した部分はより大きく、くぼんだ部分は控えめに伸ばして不規則さを保つ
+        const pull = bandNorm * bandNorm * pushStrength * (0.45 + 0.70 * shapeScale);
+
+        // 中心からの放射線ではなく、輪郭の外向き法線方向へ自然に押し出す
+        const iPrev = (i0 - 1 + n) % n;
+        const slope = (profile[i1] - profile[iPrev]) * invTwoDTheta;
+        let k = -(slope / Math.max(0.45, shapeScale)) * 0.55;
+        if (k > 0.5) k = 0.5;
+        else if (k < -0.5) k = -0.5;
 
         const nx = dx / dist;
         const ny = dy / dist;
-        let sx = x - nx * pull;
-        let sy = y - ny * pull;
+        let ux = nx - k * ny;
+        let uy = ny + k * nx;
+        const invLen = 1 / Math.hypot(ux, uy);
+        ux *= invLen;
+        uy *= invLen;
+
+        let sx = x - ux * pull;
+        let sy = y - uy * pull;
 
         if (sx < 0) sx = 0;
         if (sx > width - 1) sx = width - 1;
@@ -694,7 +799,7 @@ function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile,
   ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
 }
 
-function dropFreshCenterInk(cx, cy, ringLevel) {
+function dropFreshCenterInk(cx, cy, ringLevel, profile = null, rotationOffset = 0) {
   const palette = getUsablePalette();
   let candidates = palette.filter(c => c !== lastRingColor);
   if (candidates.length === 0) candidates = palette;
@@ -702,7 +807,7 @@ function dropFreshCenterInk(cx, cy, ringLevel) {
   lastRingColor = nextColor;
 
   const r = Math.min(width, height) * (0.012 + ringLevel * 0.055);
-  drawInkDrop(cx, cy, r, nextColor, 0.96);
+  drawInkDrop(cx, cy, r, nextColor, 0.96, profile, rotationOffset);
   syncImageBuffer();
 }
 
@@ -853,11 +958,13 @@ function voiceLoop() {
       const rx = width * (0.15 + Math.random() * 0.70);
       const ry = height * (0.15 + Math.random() * 0.70);
 
-      dropFreshCenterInk(rx, ry, ringLevel);
-
-      const pointsCount = Math.round(12 + pitchNorm * 8);
-      const variance = 0.14 + ringLevel * 0.14;
+      // 声の高さと音量で少し表情を変えつつ、円にも星にもならないベース輪郭を1つ生成
+      const irregularity = 0.88 + ringLevel * 0.24;
+      const baseProfile = createOrganicProfile(64, irregularity);
       const baseRot = Math.random() * Math.PI * 2;
+
+      // 中心のインク滴も波紋と同じ不規則な輪郭で落とす
+      dropFreshCenterInk(rx, ry, ringLevel, baseProfile, baseRot);
 
       const ringMaxR = minDim * (0.06 + ringLevel * 0.36);
       const ringCount = ringLevel < 0.25 ? 1 : (ringLevel < 0.60 ? 2 : 3);
@@ -867,7 +974,9 @@ function voiceLoop() {
       const ringSpeed = (2.8 + ringLevel * 11.5) * scale;
       const decayRate = 0.92 + ringLevel * 0.045;
 
+      // 2重目・3重目も同じベース形状を引き継ぎ、打ち消し合って円になるのを防ぐ
       for (let k = 0; k < ringCount; k++) {
+        const ringProfile = k === 0 ? baseProfile : evolveOrganicProfile(baseProfile, 0.05 + k * 0.02);
         activeRings.push({
           x: rx,
           y: ry,
@@ -877,8 +986,9 @@ function voiceLoop() {
           bandW: bandW,
           strength: basePush * (1 - k * 0.16),
           decay: decayRate,
-          profile: createOrganicProfile(pointsCount, variance),
-          rotationOffset: baseRot + k * 0.4
+          profile: ringProfile,
+          maxScale: getProfileMax(ringProfile),
+          rotationOffset: baseRot + k * 0.07
         });
       }
       if (activeRings.length > 8) {
@@ -896,7 +1006,8 @@ function voiceLoop() {
         ring.bandW,
         ring.strength,
         ring.profile,
-        ring.rotationOffset
+        ring.rotationOffset,
+        ring.maxScale
       );
       ring.r += ring.speed;
       ring.strength *= ring.decay;
