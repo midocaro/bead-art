@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.0</title>
+  <title>マーブルインク・アート v1.1</title>
   <style>
     * {
       box-sizing: border-box;
@@ -53,20 +53,65 @@
       backdrop-filter: blur(8px);
     }
 
-    /* 下部コントロールパネル */
-    .controls {
+    /* 下部コントロールエリア全体 */
+    .bottom-ui {
       position: fixed;
       bottom: 14px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100% - 20px);
+    }
+
+    /* カスタム色選択バー */
+    .custom-bar {
+      display: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: rgba(20, 23, 32, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    .custom-bar.show {
+      display: flex;
+    }
+
+    .color-chip {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      opacity: 0.35;
+      transform: scale(0.9);
+      transition: transform 0.12s ease, opacity 0.12s ease, border-color 0.12s ease;
+    }
+
+    .color-chip.selected {
+      opacity: 1;
+      transform: scale(1.06);
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(79, 140, 255, 0.8);
+    }
+
+    /* メインコントロールパネル */
+    .controls {
+      display: flex;
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
       gap: 6px 8px;
       padding: 8px 12px;
-      max-width: calc(100% - 20px);
       background: rgba(20, 23, 32, 0.82);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 18px;
@@ -93,7 +138,7 @@
     button {
       border: none;
       border-radius: 9px;
-      padding: 6px 11px;
+      padding: 6px 10px;
       font-size: 0.8rem;
       font-weight: 600;
       color: #f0f3ff;
@@ -111,6 +156,13 @@
       background: #4f8cff;
       color: #ffffff;
       box-shadow: 0 2px 8px rgba(79, 140, 255, 0.45);
+    }
+
+    button.btn-apply {
+      background: #4f8cff;
+      color: #ffffff;
+      padding: 6px 12px;
+      margin-left: 4px;
     }
 
     button.btn-drop {
@@ -156,14 +208,21 @@
         font-size: 0.88rem;
         padding: 5px 12px;
       }
-      .controls {
+      .bottom-ui {
         bottom: 8px;
+        gap: 6px;
+      }
+      .controls {
         padding: 6px 8px;
         gap: 5px;
       }
       button {
-        padding: 5px 9px;
-        font-size: 0.76rem;
+        padding: 5px 8px;
+        font-size: 0.74rem;
+      }
+      .color-chip {
+        width: 24px;
+        height: 24px;
       }
     }
   </style>
@@ -171,52 +230,81 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.0</div>
+    <div class="app-title">マーブルインク・アート v1.1</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
 
   <canvas id="canvas"></canvas>
 
-  <div class="controls" id="controls">
-    <!-- 混ぜる太さ -->
-    <div class="ctrl-group">
-      <span class="ctrl-label">太さ</span>
-      <button type="button" data-brush="36">細</button>
-      <button type="button" data-brush="65" class="active">中</button>
-      <button type="button" data-brush="105">太</button>
+  <div class="bottom-ui">
+    <!-- 自分で選ぶカスタム色バー -->
+    <div class="custom-bar" id="customBar">
+      <span class="ctrl-label">使う色をタップ：</span>
+      <div id="chipContainer" style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;"></div>
+      <button type="button" id="btnApplyCustom" class="btn-apply">この色で垂らす</button>
     </div>
 
-    <!-- インクのテーマ -->
-    <div class="ctrl-group">
-      <span class="ctrl-label">色</span>
-      <button type="button" data-theme="vivid" class="active">ビビッド</button>
-      <button type="button" data-theme="pastel">パステル</button>
-      <button type="button" data-theme="ocean">海</button>
-      <button type="button" data-theme="sunset">夕焼け</button>
-    </div>
+    <!-- メインコントロール -->
+    <div class="controls" id="controls">
+      <!-- 混ぜる太さ -->
+      <div class="ctrl-group">
+        <span class="ctrl-label">太さ</span>
+        <button type="button" data-brush="36">細</button>
+        <button type="button" data-brush="65" class="active">中</button>
+        <button type="button" data-brush="105">太</button>
+      </div>
 
-    <!-- アクション -->
-    <button type="button" id="btnDrop" class="btn-drop">インクを足す</button>
-    <button type="button" id="btnReset" class="btn-reset">新しく垂らす</button>
-    <button type="button" id="btnSave" class="btn-save">保存</button>
+      <!-- インクのテーマ -->
+      <div class="ctrl-group">
+        <span class="ctrl-label">色</span>
+        <button type="button" data-theme="primary" class="active">原色</button>
+        <button type="button" data-theme="vivid">ビビッド</button>
+        <button type="button" data-theme="pastel">パステル</button>
+        <button type="button" data-theme="ocean">海</button>
+        <button type="button" data-theme="sunset">夕焼け</button>
+        <button type="button" data-theme="custom">じぶん色</button>
+      </div>
+
+      <!-- アクション -->
+      <button type="button" id="btnDrop" class="btn-drop">インクを足す</button>
+      <button type="button" id="btnReset" class="btn-reset">新しく垂らす</button>
+      <button type="button" id="btnSave" class="btn-save">保存</button>
+    </div>
   </div>
 
   <script>
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const toast = document.getElementById('toast');
+    const customBar = document.getElementById('customBar');
+    const chipContainer = document.getElementById('chipContainer');
 
     // 設定パラメータ
-    let brushRadius = 65;      // 混ぜるブラシ半径
-    let colorTheme = 'vivid';  // 色テーマ
+    let brushRadius = 65;       // 混ぜるブラシ半径
+    let colorTheme = 'primary'; // デフォルトをはっきりした原色に設定
 
     const PALETTES = {
-      vivid:  ['#FF3E6C', '#FF9F1C', '#FFEA00', '#06D6A0', '#118AB2', '#7B2CBF', '#00F5D4', '#FFFFFF'],
-      pastel: ['#FFB5A7', '#FCD5CE', '#F8EDEB', '#B8F2E6', '#AED9E0', '#E2C2FF', '#FFF1A8', '#FFC8DD'],
-      ocean:  ['#03045E', '#0077B6', '#00B4D8', '#48CAE4', '#90E0EF', '#CAF0F8', '#023E8A', '#64DFDF'],
-      sunset: ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
+      primary: ['#E60012', '#0068B7', '#FFD900', '#009944', '#FF7F00', '#7E2FA0'],
+      vivid:   ['#FF3E6C', '#FF9F1C', '#FFEA00', '#06D6A0', '#118AB2', '#7B2CBF', '#00F5D4', '#FFFFFF'],
+      pastel:  ['#FFB5A7', '#FCD5CE', '#F8EDEB', '#B8F2E6', '#AED9E0', '#E2C2FF', '#FFF1A8', '#FFC8DD'],
+      ocean:   ['#03045E', '#0077B6', '#00B4D8', '#48CAE4', '#90E0EF', '#CAF0F8', '#023E8A', '#64DFDF'],
+      sunset:  ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
     };
+
+    // 「じぶん色」で選べるカラー候補
+    const CUSTOM_OPTIONS = [
+      { name: '赤',   hex: '#E60012', selected: true },
+      { name: '青',   hex: '#0068B7', selected: true },
+      { name: '黄',   hex: '#FFD900', selected: true },
+      { name: '緑',   hex: '#009944', selected: true },
+      { name: 'オレンジ', hex: '#FF7F00', selected: false },
+      { name: '紫',   hex: '#7E2FA0', selected: false },
+      { name: 'ピンク', hex: '#FF3E9D', selected: false },
+      { name: '水色', hex: '#00B4D8', selected: false },
+      { name: '白',   hex: '#FFFFFF', selected: false },
+      { name: '黒',   hex: '#1A1A1A', selected: false }
+    ];
 
     let width = 0;
     let height = 0;
@@ -227,9 +315,37 @@
     // ポインター管理（マルチタッチ対応）
     const activePointers = new Map();
 
+    // カスタムカラーチップを生成
+    function renderCustomChips() {
+      chipContainer.innerHTML = '';
+      CUSTOM_OPTIONS.forEach((opt) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'color-chip' + (opt.selected ? ' selected' : '');
+        chip.style.backgroundColor = opt.hex;
+        chip.title = opt.name;
+        chip.addEventListener('click', () => {
+          const selectedCount = CUSTOM_OPTIONS.filter(c => c.selected).length;
+          // 最低1色は残す
+          if (opt.selected && selectedCount <= 1) return;
+          opt.selected = !opt.selected;
+          chip.classList.toggle('selected', opt.selected);
+        });
+        chipContainer.appendChild(chip);
+      });
+    }
+
+    // 現在のテーマのカラー配列を取得
+    function getActivePalette() {
+      if (colorTheme === 'custom') {
+        const selected = CUSTOM_OPTIONS.filter(c => c.selected).map(c => c.hex);
+        return selected.length > 0 ? selected : ['#E60012'];
+      }
+      return PALETTES[colorTheme] || PALETTES.primary;
+    }
+
     // リサイズとキャンバス初期化
     function resize() {
-      // 処理速度と画質のバランス（長辺が最大900px前後になるように内部解像度を調整）
       const maxDim = 820;
       const scale = Math.min(1, maxDim / Math.max(window.innerWidth, window.innerHeight));
       width = Math.max(1, Math.floor(window.innerWidth * scale));
@@ -245,10 +361,9 @@
 
     // 画面いっぱいに無作為にカラフルなインクを垂らす
     function splatterCanvas() {
-      const palette = PALETTES[colorTheme];
+      const palette = getActivePalette();
 
-      // ベースの背景色（テーマの最初の色を少し暗く敷く）
-      ctx.fillStyle = '#181a24';
+      ctx.fillStyle = palette[0];
       ctx.fillRect(0, 0, width, height);
 
       // 大きなベースインクを広げて隙間なく埋める
@@ -256,9 +371,9 @@
       for (let i = 0; i < baseCount; i++) {
         const cx = Math.random() * width;
         const cy = Math.random() * height;
-        const r = (Math.min(width, height) * (0.12 + Math.random() * 0.22));
+        const r = Math.min(width, height) * (0.12 + Math.random() * 0.22);
         const color = palette[Math.floor(Math.random() * palette.length)];
-        drawInkDrop(cx, cy, r, color, 0.92);
+        drawInkDrop(cx, cy, r, color, 0.94);
       }
 
       // 中〜小サイズのカラフルなインクを無作為に垂らす
@@ -266,9 +381,9 @@
       for (let i = 0; i < dropCount; i++) {
         const cx = Math.random() * width;
         const cy = Math.random() * height;
-        const r = (Math.min(width, height) * (0.025 + Math.random() * 0.08));
+        const r = Math.min(width, height) * (0.025 + Math.random() * 0.08);
         const color = palette[Math.floor(Math.random() * palette.length)];
-        drawInkDrop(cx, cy, r, color, 0.95);
+        drawInkDrop(cx, cy, r, color, 0.96);
       }
 
       syncImageBuffer();
@@ -297,13 +412,13 @@
 
     // ランダムなインクを少し追加で垂らす
     function addMoreDrops(count = 14) {
-      const palette = PALETTES[colorTheme];
+      const palette = getActivePalette();
       for (let i = 0; i < count; i++) {
         const cx = Math.random() * width;
         const cy = Math.random() * height;
         const r = Math.min(width, height) * (0.03 + Math.random() * 0.06);
         const color = palette[Math.floor(Math.random() * palette.length)];
-        drawInkDrop(cx, cy, r, color, 0.95);
+        drawInkDrop(cx, cy, r, color, 0.96);
       }
       syncImageBuffer();
     }
@@ -327,7 +442,6 @@
       const moveDist = Math.hypot(dx, dy);
       if (moveDist < 0.2) return;
 
-      // 内部キャンバス座標系での半径
       const scale = width / window.innerWidth;
       const r = radius * scale;
       const rSq = r * r;
@@ -337,7 +451,6 @@
       const minY = Math.max(0, Math.floor(Math.min(y0, y1) - r));
       const maxY = Math.min(height - 1, Math.ceil(Math.max(y0, y1) + r));
 
-      // 対象範囲だけをコピーして逆マッピング（液体を引き伸ばす計算）
       for (let y = minY; y <= maxY; y++) {
         const rowOffset = y * width * 4;
         for (let x = minX; x <= maxX; x++) {
@@ -357,11 +470,9 @@
 
           if (distSq < rSq) {
             const dist = Math.sqrt(distSq);
-            // 中心ほど強く引っ張り、縁に向けて滑らかに減衰
             const falloff = Math.pow(1 - dist / r, 1.6);
             const pull = falloff * strength;
 
-            // 逆向きに色をサンプリングして引っ張る
             let sx = x - dx * pull;
             let sy = y - dy * pull;
 
@@ -370,7 +481,6 @@
             if (sy < 0) sy = 0;
             if (sy > height - 1) sy = height - 1;
 
-            // バイリニア補間（色がなめらかに混ざる）
             const xL = Math.floor(sx);
             const yT = Math.floor(sy);
             const xR = Math.min(width - 1, xL + 1);
@@ -391,7 +501,6 @@
             const outIdx = (y * width + x) * 4;
             const src = tempPixels;
 
-            // 少しだけ元の色と混ぜることで、絵の具のにじみ感を出す
             const mix = 0.88;
             const nr = src[iTL] * wTL + src[iTR] * wTR + src[iBL] * wBL + src[iBR] * wBR;
             const ng = src[iTL + 1] * wTL + src[iTR + 1] * wTR + src[iBL + 1] * wBL + src[iBR + 1] * wBR;
@@ -408,7 +517,6 @@
       ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
-    // 画面座標をキャンバス内部座標に変換
     function toCanvasCoord(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       return {
@@ -417,7 +525,6 @@
       };
     }
 
-    // ポインターイベント（タッチ・マウス共通）
     function handlePointerDown(e) {
       const p = toCanvasCoord(e.clientX, e.clientY);
       activePointers.set(e.pointerId, p);
@@ -428,7 +535,6 @@
       const prev = activePointers.get(e.pointerId);
       const curr = toCanvasCoord(e.clientX, e.clientY);
 
-      // 速く動かしても途切れず滑らかなマーブル模様になるよう補間
       const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
       const stepSize = Math.max(4, brushRadius * (width / window.innerWidth) * 0.22);
       const steps = Math.max(1, Math.ceil(dist / stepSize));
@@ -471,8 +577,19 @@
         document.querySelectorAll('button[data-theme]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         colorTheme = btn.dataset.theme;
-        splatterCanvas();
+
+        if (colorTheme === 'custom') {
+          customBar.classList.add('show');
+        } else {
+          customBar.classList.remove('show');
+          splatterCanvas();
+        }
       });
+    });
+
+    // 「この色で垂らす」ボタン
+    document.getElementById('btnApplyCustom').addEventListener('click', () => {
+      splatterCanvas();
     });
 
     // インクを足す
@@ -497,6 +614,7 @@
     });
 
     // 起動
+    renderCustomChips();
     resize();
   </script>
 </body>
