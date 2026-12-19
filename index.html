@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.4</title>
+  <title>マーブルインク・アート v1.5</title>
   <style>
     * {
       box-sizing: border-box;
@@ -312,7 +312,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.4</div>
+    <div class="app-title">マーブルインク・アート v1.5</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -348,6 +348,7 @@
       <div class="ctrl-group">
         <span class="ctrl-label">色</span>
         <button type="button" class="ctrl-btn active" data-theme="custom">自分色</button>
+        <button type="button" class="ctrl-btn" data-theme="white">白</button>
         <button type="button" class="ctrl-btn" data-theme="primary">原色</button>
         <button type="button" class="ctrl-btn" data-theme="sakura">桜</button>
         <button type="button" class="ctrl-btn" data-theme="vivid">ビビッド</button>
@@ -379,6 +380,7 @@
     let hexMode = 'custom';
 
     const PALETTES = {
+      white:   [],
       primary: ['#E60012', '#0068B7', '#FFD900', '#009944', '#FF7F00', '#7E2FA0'],
       sakura:  ['#FFFFFF', '#FFF0F5', '#FFD6E7', '#FFB7C5', '#FF8FAB', '#F4ACB7', '#E6E6FA', '#D8F3DC'],
       vivid:   ['#FF3E6C', '#FF9F1C', '#FFEA00', '#06D6A0', '#118AB2', '#7B2CBF', '#00F5D4', '#FFFFFF'],
@@ -533,12 +535,11 @@
       canvas.style.width = window.innerWidth + 'px';
       canvas.style.height = window.innerHeight + 'px';
 
-      // 起動時は何も色がない真っ白な画面
       splatterCanvas(true);
     }
 
-    // キャンバスにインクを垂らす（色が0個のときは真っ白な画面）
-    function splatterCanvas(whiteBase = (colorTheme === 'custom')) {
+    // キャンバスにインクを垂らす（whiteBaseがtrue または 色が0個のときは白ベース）
+    function splatterCanvas(whiteBase = (colorTheme === 'custom' || colorTheme === 'white')) {
       const palette = getActivePalette();
 
       ctx.fillStyle = (whiteBase || palette.length === 0) ? '#FFFFFF' : palette[0];
@@ -760,7 +761,12 @@
         colorTheme = btn.dataset.theme;
 
         if (colorTheme === 'custom') {
+          // 他のテーマ（桜など）の後に「自分色」を選んだら後ろを白にする
+          splatterCanvas(true);
           openHexPanel('custom');
+        } else if (colorTheme === 'white') {
+          hexPanel.classList.remove('show');
+          splatterCanvas(true);
         } else {
           hexPanel.classList.remove('show');
           splatterCanvas(false);
@@ -794,7 +800,7 @@
 
     // 新しく垂らす（リセット）
     document.getElementById('btnReset').addEventListener('click', () => {
-      splatterCanvas(colorTheme === 'custom');
+      splatterCanvas(colorTheme === 'custom' || colorTheme === 'white');
     });
 
     // 画像保存（PNG）
