@@ -98,6 +98,7 @@ const PALETTES = {
 
 let customSelectedColors = [];
 let addSelectedColors = [];
+let overrideInkPalette = null; // メニュー内「インクを足す（色えらび）」で指定した色
 
 let width = 0;
 let height = 0;
@@ -367,6 +368,9 @@ function getActivePalette() {
 }
 
 function getUsablePalette() {
+  if (overrideInkPalette && overrideInkPalette.length > 0) {
+    return overrideInkPalette;
+  }
   const p = getActivePalette();
   if (p.length > 0) return p;
   const monthKey = 'm' + (new Date().getMonth() + 1);
@@ -1086,6 +1090,7 @@ document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
     document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     colorTheme = btn.dataset.theme;
+    overrideInkPalette = null;
 
     if (colorTheme === 'custom') {
       setPaletteTarget('ink');
@@ -1159,6 +1164,7 @@ document.getElementById('btnStart').addEventListener('click', async () => {
 // ホームへ戻るボタン
 document.getElementById('btnHome').addEventListener('click', () => {
   isPlaying = false;
+  overrideInkPalette = null;
   stopVoiceEngine();
   if (window.GazeEngine) window.GazeEngine.stop();
   setMenuOpen(false);
@@ -1169,7 +1175,10 @@ document.getElementById('btnHome').addEventListener('click', () => {
 
 // プレイ中（メニュー内）：インクを足す（色えらび）ボタン
 document.getElementById('btnDrop').addEventListener('click', () => {
-  addSelectedColors = [...getActivePalette()];
+  const baseColors = (overrideInkPalette && overrideInkPalette.length > 0)
+    ? overrideInkPalette
+    : getActivePalette();
+  addSelectedColors = [...baseColors];
   document.getElementById('btnAddBlackInk').classList.toggle('active', addSelectedColors.includes('#000000'));
   syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
   hexPanel.classList.add('show');
@@ -1195,11 +1204,22 @@ document.getElementById('btnClearHex').addEventListener('click', () => {
 
 btnApplyHex.addEventListener('click', () => {
   hexPanel.classList.remove('show');
-  if (colorTheme === 'custom') {
-    customSelectedColors = [...addSelectedColors];
-    syncSharedPaletteUI();
+  if (addSelectedColors.length > 0) {
+    overrideInkPalette = [...addSelectedColors];
+    if (colorTheme === 'custom') {
+      customSelectedColors = [...addSelectedColors];
+      syncSharedPaletteUI();
+    }
+    addMoreDrops(overrideInkPalette, 18);
+    showToast('選んだ色に設定しました');
+  } else {
+    overrideInkPalette = null;
+    if (colorTheme === 'custom') {
+      customSelectedColors = [];
+      syncSharedPaletteUI();
+    }
+    showToast('色の指定を元に戻しました');
   }
-  addMoreDrops(addSelectedColors, 18);
 });
 
 // 画像保存（PNG）
