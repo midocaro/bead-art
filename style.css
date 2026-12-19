@@ -411,8 +411,8 @@ html, body {
 
 .theme-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 7px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
 }
 
 .theme-btn {
@@ -420,14 +420,14 @@ html, body {
   background: rgba(245, 247, 251, 0.92);
   color: #242b38;
   border-radius: 12px;
-  padding: 8px 4px;
-  font-size: 0.78rem;
+  padding: 6px 3px;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -805,7 +805,7 @@ button.btn-close-hex { background: #d1d5db; color: #1f2430; padding: 5px 10px; f
 
 @media (max-width: 480px) {
   .theme-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
   button.ctrl-btn {
     padding: 7px 11px;

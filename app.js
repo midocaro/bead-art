@@ -82,12 +82,18 @@ let lineState = {
 };
 
 const PALETTES = {
-  primary: ['#E60012', '#0068B7', '#FFD900', '#009944', '#FF7F00', '#7E2FA0'],
-  sakura:  ['#FFFFFF', '#FFF0F5', '#FFD6E7', '#FFB7C5', '#FF8FAB', '#F4ACB7', '#E6E6FA', '#D8F3DC'],
-  vivid:   ['#FF3E6C', '#FF9F1C', '#FFEA00', '#06D6A0', '#118AB2', '#7B2CBF', '#00F5D4', '#FFFFFF'],
-  pastel:  ['#FFB5A7', '#FCD5CE', '#F8EDEB', '#B8F2E6', '#AED9E0', '#E2C2FF', '#FFF1A8', '#FFC8DD'],
-  ocean:   ['#03045E', '#0077B6', '#00B4D8', '#48CAE4', '#90E0EF', '#CAF0F8', '#023E8A', '#64DFDF'],
-  sunset:  ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
+  m1:  ['#E60012', '#FFD700', '#FFFFFF', '#F7EDE2', '#C1121F', '#1F2937'], // 1月：お正月（紅白・金・松竹梅の締まり）
+  m2:  ['#D94F70', '#F7B7C5', '#FFF0F5', '#FFFFFF', '#7A3E48', '#E9C46A'], // 2月：梅・バレンタイン
+  m3:  ['#FFB7C5', '#98D8AA', '#FFF3B0', '#FFFFFF', '#F28482', '#E2ECE9'], // 3月：ひな祭り・春めき
+  m4:  ['#FFC8DD', '#FFAFCC', '#FFF0F5', '#FFFFFF', '#A8DADC', '#FDE2E4'], // 4月：桜・入学
+  m5:  ['#2D936C', '#7AC74F', '#B7E4C7', '#D8F3DC', '#56CFE1', '#FFFFFF'], // 5月：新緑・こいのぼり
+  m6:  ['#5B8FB9', '#9B7EDE', '#B8C0FF', '#C8B6FF', '#72EFDD', '#EDF6F9'], // 6月：あじさい・雨
+  m7:  ['#0077B6', '#00B4D8', '#48CAE4', '#90E0EF', '#CAF0F8', '#FFE066'], // 7月：海・夏空・七夕
+  m8:  ['#FF595E', '#FF9F1C', '#FFCA3A', '#1982C4', '#8AC926', '#FFFFFF'], // 8月：真夏・ひまわり・花火
+  m9:  ['#5E548E', '#9F86C0', '#E0B1CB', '#F4A261', '#E9C46A', '#FFF8E7'], // 9月：お月見・秋風・コスモス
+  m10: ['#FF7B00', '#F48C06', '#7B2CBF', '#3C096C', '#2B2D42', '#FFD166'], // 10月：ハロウィン・実りの秋
+  m11: ['#9B2226', '#C1121F', '#E07A5F', '#F4A261', '#FFD166', '#6C584C'], // 11月：紅葉・いちょう
+  m12: ['#1B4332', '#2D6A4F', '#D62828', '#F4C95D', '#E0F2FE', '#FFFFFF']  // 12月：クリスマス・冬雪
 };
 
 let customSelectedColors = [];
@@ -362,7 +368,9 @@ function getActivePalette() {
 
 function getUsablePalette() {
   const p = getActivePalette();
-  return p.length > 0 ? p : PALETTES.primary;
+  if (p.length > 0) return p;
+  const monthKey = 'm' + (new Date().getMonth() + 1);
+  return PALETTES[monthKey] || PALETTES.m4;
 }
 
 function resize() {

@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v3.4</title>
-  <link rel="stylesheet" href="style.css?v=3.4">
+  <title>マーブルインク・アート v3.6</title>
+  <link rel="stylesheet" href="style.css?v=3.6">
 </head>
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v3.4</div>
+    <div class="app-title">マーブルインク・アート v3.6</div>
   </div>
 
   <!-- 声モード用ミニ音量メーター -->
@@ -57,8 +57,8 @@
     <div class="home-card">
       <div class="home-top-bar">
         <div class="home-title-group">
-          <h1 class="home-title">マーブルインク・アート v3.4</h1>
-          <p class="home-subtitle">キャンパスの色・テーマ・操作モードをえらんでスタートしよう</p>
+          <h1 class="home-title">マーブルインク・アート v3.6</h1>
+          <p class="home-subtitle">季節（1月〜12月）や自分色で、掲示物・カード用のオリジナル背景を作ろう</p>
         </div>
         <button type="button" id="btnStart" class="btn-start">スタート ▶</button>
       </div>
@@ -101,35 +101,59 @@
         <div class="home-col home-col-right">
           <!-- ② インクのテーマ -->
           <div class="home-section">
-            <div class="home-section-label">② インクのテーマをえらぶ</div>
+            <div class="home-section-label">② 背景の季節テンプレート（1月〜12月）／自分色</div>
             <div class="theme-grid" id="homeThemeGrid">
               <button type="button" class="theme-btn active" data-theme="custom">
-                <span class="theme-swatch" style="background: linear-gradient(90deg, #fff, #f3f4f6);"></span>
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #fff, #e5e7eb);"></span>
                 自分色
               </button>
-              <button type="button" class="theme-btn" data-theme="primary">
-                <span class="theme-swatch" style="background: linear-gradient(90deg, #E60012, #FFD900, #009944, #0068B7);"></span>
-                原色
+              <button type="button" class="theme-btn" data-theme="m1">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #E60012, #FFD700, #FFFFFF, #111827);"></span>
+                1月
               </button>
-              <button type="button" class="theme-btn" data-theme="sakura">
-                <span class="theme-swatch" style="background: linear-gradient(90deg, #FFF0F5, #FFB7C5, #FF8FAB, #E6E6FA);"></span>
-                桜
+              <button type="button" class="theme-btn" data-theme="m2">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #D94F70, #F7B7C5, #FFFFFF, #7A3E48);"></span>
+                2月
               </button>
-              <button type="button" class="theme-btn" data-theme="vivid">
-                <span class="theme-swatch" style="background: linear-gradient(90deg, #FF3E6C, #FFEA00, #06D6A0, #7B2CBF);"></span>
-                ビビッド
+              <button type="button" class="theme-btn" data-theme="m3">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #FFB7C5, #98D8AA, #FFF3B0, #FFFFFF);"></span>
+                3月
               </button>
-              <button type="button" class="theme-btn" data-theme="pastel">
-                <span class="theme-swatch" style="background: linear-gradient(90deg, #FFB5A7, #FFF1A8, #B8F2E6, #E2C2FF);"></span>
-                パステル
+              <button type="button" class="theme-btn" data-theme="m4">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #FFC8DD, #FFF0F5, #A8DADC, #FDE2E4);"></span>
+                4月
               </button>
-              <button type="button" class="theme-btn" data-theme="ocean">
-                <span class="theme-swatch" style="background: linear-gradient(90deg, #03045E, #0077B6, #48CAE4, #CAF0F8);"></span>
-                海
+              <button type="button" class="theme-btn" data-theme="m5">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #2D936C, #7AC74F, #D8F3DC, #56CFE1);"></span>
+                5月
               </button>
-              <button type="button" class="theme-btn" data-theme="sunset">
-                <span class="theme-swatch" style="background: linear-gradient(90deg, #540D6E, #EE4266, #FF6B35, #FFD23F);"></span>
-                夕焼け
+              <button type="button" class="theme-btn" data-theme="m6">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #5B8FB9, #9B7EDE, #B8C0FF, #72EFDD);"></span>
+                6月
+              </button>
+              <button type="button" class="theme-btn" data-theme="m7">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #0077B6, #00B4D8, #90E0EF, #FFE066);"></span>
+                7月
+              </button>
+              <button type="button" class="theme-btn" data-theme="m8">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #FF595E, #FFCA3A, #1982C4, #8AC926);"></span>
+                8月
+              </button>
+              <button type="button" class="theme-btn" data-theme="m9">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #5E548E, #9F86C0, #F4A261, #E9C46A);"></span>
+                9月
+              </button>
+              <button type="button" class="theme-btn" data-theme="m10">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #FF7B00, #7B2CBF, #2B2D42, #FFD166);"></span>
+                10月
+              </button>
+              <button type="button" class="theme-btn" data-theme="m11">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #C1121F, #E07A5F, #F4A261, #FFD166);"></span>
+                11月
+              </button>
+              <button type="button" class="theme-btn" data-theme="m12">
+                <span class="theme-swatch" style="background: linear-gradient(90deg, #1B4332, #D62828, #F4C95D, #E0F2FE);"></span>
+                12月
               </button>
             </div>
           </div>
@@ -226,7 +250,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=3.4"></script>
-  <script src="gaze.js?v=3.4"></script>
+  <script src="app.js?v=3.6"></script>
+  <script src="gaze.js?v=3.6"></script>
 </body>
 </html>
