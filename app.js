@@ -1,5 +1,7 @@
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const curtainCanvas = document.getElementById('curtainCanvas');
+const curtainCtx = curtainCanvas.getContext('2d');
 const overlayCanvas = document.getElementById('overlayCanvas');
 const overlayCtx = overlayCanvas.getContext('2d');
 
@@ -29,6 +31,19 @@ const hexPanel = document.getElementById('hexPanel');
 const hexGrid = document.getElementById('hexGrid');
 const hexPreview = document.getElementById('hexPreview');
 const btnApplyHex = document.getElementById('btnApplyHex');
+
+// 幕（スクラッチ層）関連UI
+const curtainPanel = document.getElementById('curtainPanel');
+const curtainHexGrid = document.getElementById('curtainHexGrid');
+const curtainColorDot = document.getElementById('curtainColorDot');
+const btnCurtainWhite = document.getElementById('btnCurtainWhite');
+const btnCurtainBlack = document.getElementById('btnCurtainBlack');
+const btnCloseCurtain = document.getElementById('btnCloseCurtain');
+const btnApplyCurtain = document.getElementById('btnApplyCurtain');
+const btnCurtainOpen = document.getElementById('btnCurtainOpen');
+const btnCurtainRemove = document.getElementById('btnCurtainRemove');
+const curtainOpacityLabel = document.getElementById('curtainOpacityLabel');
+const curtainOpacitySlider = document.getElementById('curtainOpacitySlider');
 
 // 声モード関連UI
 const voiceHud = document.getElementById('voiceHud');
@@ -100,6 +115,11 @@ let customSelectedColors = [];
 let addSelectedColors = [];
 let overrideInkPalette = null; // メニュー内「インクを足す（色えらび）」で指定した色
 
+// 幕（スクラッチ層）状態
+let curtainActive = false;
+let curtainColor = '#000000';
+let curtainOpacity = 1.0;
+
 let width = 0;
 let height = 0;
 let imgData = null;
@@ -124,6 +144,101 @@ function getCurrentBrushRadius() {
 function clearOverlay() {
   if (!overlayCtx) return;
   overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+}
+
+// =========================================
+// 幕（スクラッチ層）関連ヘルパー
+// =========================================
+function setCurtainPickerColor(hex) {
+  curtainColor = hex.toUpperCase();
+  curtainColorDot.style.backgroundColor = curtainColor;
+  btnCurtainWhite.classList.toggle('active', curtainColor === '#FFFFFF');
+  btnCurtainBlack.classList.toggle('active', curtainColor === '#000000');
+  curtainHexGrid.querySelectorAll('.hex-cell').forEach(cell => {
+    cell.classList.toggle('selected', cell.dataset.hex === curtainColor);
+  });
+}
+
+function updateCurtainUI() {
+  curtainCanvas.classList.toggle('show', curtainActive);
+  curtainCanvas.style.opacity = curtainOpacity;
+  btnCurtainOpen.textContent = curtainActive ? '🎭 幕をかけ直す' : '🎭 幕をかける';
+  btnCurtainRemove.style.display = curtainActive ? 'inline-block' : 'none';
+  curtainOpacityLabel.style.display = curtainActive ? 'inline-block' : 'none';
+  curtainOpacitySlider.style.display = curtainActive ? 'inline-block' : 'none';
+  // 幕をかけている間はメニュー外の「🎨 インクを足す」ボタンを隠す
+  btnQuickDrop.style.display = curtainActive ? 'none' : 'flex';
+}
+
+function applyCurtain(colorHex) {
+  curtainColor = colorHex.toUpperCase();
+  curtainActive = true;
+  curtainCtx.save();
+  curtainCtx.globalCompositeOperation = 'source-over';
+  curtainCtx.clearRect(0, 0, curtainCanvas.width, curtainCanvas.height);
+  curtainCtx.fillStyle = curtainColor;
+  curtainCtx.fillRect(0, 0, curtainCanvas.width, curtainCanvas.height);
+  curtainCtx.restore();
+  updateCurtainUI();
+}
+
+function removeCurtain() {
+  curtainActive = false;
+  curtainCtx.clearRect(0, 0, curtainCanvas.width, curtainCanvas.height);
+  updateCurtainUI();
+}
+
+/**
+ * 幕の指定した線分を、ごく軽いぼかし付きの消しゴムで削る
+ */
+function scratchCurtainStroke(x0, y0, x1, y1, radius) {
+  if (!curtainActive || width <= 0 || height <= 0) return;
+  const scale = width / window.innerWidth;
+  const r = Math.max(8, radius * scale * 0.72);
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dist = Math.hypot(dx, dy);
+  const steps = Math.max(1, Math.ceil(dist / Math.max(3, r * 0.32)));
+
+  curtainCtx.save();
+  curtainCtx.globalCompositeOperation = 'destination-out';
+  for (let s = 0; s <= steps; s++) {
+    const t = steps === 0 ? 1 : s / steps;
+    const px = x0 + dx * t;
+    const py = y0 + dy * t;
+    const grad = curtainCtx.createRadialGradient(px, py, r * 0.45, px, py, r);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 1)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    curtainCtx.fillStyle = grad;
+    curtainCtx.beginPath();
+    curtainCtx.arc(px, py, r, 0, Math.PI * 2);
+    curtainCtx.fill();
+  }
+  curtainCtx.restore();
+}
+
+/**
+ * 声紋リング（有機的なランダム形状）で幕をポンッと抜く
+ */
+function scratchCurtainOrganicBlob(cx, cy, r, profile, rotationOffset) {
+  if (!curtainActive) return;
+  curtainCtx.save();
+  curtainCtx.globalCompositeOperation = 'destination-out';
+  curtainCtx.filter = 'blur(3px)';
+  curtainCtx.fillStyle = '#000000';
+  curtainCtx.beginPath();
+  const steps = profile.length;
+  for (let i = 0; i <= steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    const s = sampleOrganicProfile(profile, angle, rotationOffset);
+    const px = cx + Math.cos(angle) * r * s;
+    const py = cy + Math.sin(angle) * r * s;
+    if (i === 0) curtainCtx.moveTo(px, py);
+    else curtainCtx.lineTo(px, py);
+  }
+  curtainCtx.closePath();
+  curtainCtx.fill();
+  curtainCtx.restore();
 }
 
 function drawLineIndicator(currentPoints, isLoud, intensity) {
@@ -319,6 +434,12 @@ function buildAllPalettes() {
   });
 
   syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
+
+  // 幕の色えらびパレット
+  createHexPalette(curtainHexGrid, (hex) => {
+    setCurtainPickerColor(hex);
+  });
+  setCurtainPickerColor('#000000');
 }
 
 function toggleHomeCustomInk(hex) {
@@ -387,6 +508,22 @@ function resize() {
   canvas.height = height;
   canvas.style.width = window.innerWidth + 'px';
   canvas.style.height = window.innerHeight + 'px';
+
+  // curtainCanvas をリサイズ（幕が出ている場合は今の削り跡を引き継ぐ）
+  let prevCurtain = null;
+  if (curtainActive && curtainCanvas.width > 0 && curtainCanvas.height > 0) {
+    prevCurtain = document.createElement('canvas');
+    prevCurtain.width = curtainCanvas.width;
+    prevCurtain.height = curtainCanvas.height;
+    prevCurtain.getContext('2d').drawImage(curtainCanvas, 0, 0);
+  }
+  curtainCanvas.width = width;
+  curtainCanvas.height = height;
+  curtainCanvas.style.width = window.innerWidth + 'px';
+  curtainCanvas.style.height = window.innerHeight + 'px';
+  if (prevCurtain) {
+    curtainCtx.drawImage(prevCurtain, 0, 0, width, height);
+  }
 
   overlayCanvas.width = window.innerWidth;
   overlayCanvas.height = window.innerHeight;
@@ -910,7 +1047,7 @@ function voiceLoop() {
   const volumeLevel = Math.min(100, rms * 380);
   voiceMeterFill.style.width = volumeLevel.toFixed(1) + '%';
 
-  if (voicePaused || hexPanel.classList.contains('show')) {
+  if (voicePaused || hexPanel.classList.contains('show') || curtainPanel.classList.contains('show')) {
     voiceDot.classList.remove('active');
     voiceStatusText.textContent = voicePaused ? '停止中' : '選択中';
     voiceRafId = requestAnimationFrame(voiceLoop);
@@ -963,10 +1100,15 @@ function voiceLoop() {
       const baseProfile = createOrganicProfile(64, irregularity);
       const baseRot = Math.random() * Math.PI * 2;
 
-      // 中心のインク滴も波紋と同じ不規則な輪郭で落とす
-      dropFreshCenterInk(rx, ry, ringLevel, baseProfile, baseRot);
-
       const ringMaxR = minDim * (0.06 + ringLevel * 0.36);
+      if (curtainActive) {
+        // 幕が出ているときは、下のインクを混ぜずに有機的な形で幕をポンッと抜く
+        const holeR = minDim * (0.035 + ringLevel * 0.145);
+        scratchCurtainOrganicBlob(rx, ry, holeR, baseProfile, baseRot);
+        lastRingSpawnTime = now;
+      } else {
+        // 中心のインク滴も波紋と同じ不規則な輪郭で落とす
+        dropFreshCenterInk(rx, ry, ringLevel, baseProfile, baseRot);
       const ringCount = ringLevel < 0.25 ? 1 : (ringLevel < 0.60 ? 2 : 3);
       const ringGap = (12 + ringLevel * 26) * scale;
       const basePush = (2.5 + ringLevel * 18.0) * scale;
@@ -995,6 +1137,7 @@ function voiceLoop() {
         activeRings.splice(0, activeRings.length - 8);
       }
       lastRingSpawnTime = now;
+      }
     }
 
     for (let i = activeRings.length - 1; i >= 0; i--) {
@@ -1053,14 +1196,18 @@ function voiceLoop() {
         const stepSize = Math.max(5, radius * scale * 0.28);
         const steps = Math.max(1, Math.min(18, Math.ceil(dist / stepSize)));
 
-        for (let s = 1; s <= steps; s++) {
-          const t0 = (s - 1) / steps;
-          const t1 = s / steps;
-          const x0 = p0.x + (p1.x - p0.x) * t0;
-          const y0 = p0.y + (p1.y - p0.y) * t0;
-          const x1 = p0.x + (p1.x - p0.x) * t1;
-          const y1 = p0.y + (p1.y - p0.y) * t1;
-          smearInk(x0, y0, x1, y1, radius, strength);
+        if (curtainActive) {
+          scratchCurtainStroke(p0.x, p0.y, p1.x, p1.y, radius);
+        } else {
+          for (let s = 1; s <= steps; s++) {
+            const t0 = (s - 1) / steps;
+            const t1 = s / steps;
+            const x0 = p0.x + (p1.x - p0.x) * t0;
+            const y0 = p0.y + (p1.y - p0.y) * t0;
+            const x1 = p0.x + (p1.x - p0.x) * t1;
+            const y1 = p0.y + (p1.y - p0.y) * t1;
+            smearInk(x0, y0, x1, y1, radius, strength);
+          }
         }
       }
     }
@@ -1105,14 +1252,18 @@ function handlePointerMove(e) {
   const stepSize = Math.max(4, currentRadius * (width / window.innerWidth) * 0.22);
   const steps = Math.max(1, Math.ceil(dist / stepSize));
 
-  for (let s = 1; s <= steps; s++) {
-    const t0 = (s - 1) / steps;
-    const t1 = s / steps;
-    const x0 = prev.x + (curr.x - prev.x) * t0;
-    const y0 = prev.y + (curr.y - prev.y) * t0;
-    const x1 = prev.x + (curr.x - prev.x) * t1;
-    const y1 = prev.y + (curr.y - prev.y) * t1;
-    smearInk(x0, y0, x1, y1, currentRadius, 0.9);
+  if (curtainActive) {
+    scratchCurtainStroke(prev.x, prev.y, curr.x, curr.y, currentRadius);
+  } else {
+    for (let s = 1; s <= steps; s++) {
+      const t0 = (s - 1) / steps;
+      const t1 = s / steps;
+      const x0 = prev.x + (curr.x - prev.x) * t0;
+      const y0 = prev.y + (curr.y - prev.y) * t0;
+      const x1 = prev.x + (curr.x - prev.x) * t1;
+      const y1 = prev.y + (curr.y - prev.y) * t1;
+      smearInk(x0, y0, x1, y1, currentRadius, 0.9);
+    }
   }
 
   activePointers.set(e.pointerId, curr);
@@ -1140,6 +1291,7 @@ function setMenuOpen(open) {
   menuBtnLabel.textContent = menuOpen ? '▼ メニューをとじる' : '３タップでメニュー';
   if (!menuOpen) {
     hexPanel.classList.remove('show');
+    curtainPanel.classList.remove('show');
   }
 }
 
@@ -1280,6 +1432,8 @@ document.getElementById('btnHome').addEventListener('click', () => {
   if (window.GazeEngine) window.GazeEngine.stop();
   setMenuOpen(false);
   hexPanel.classList.remove('show');
+  curtainPanel.classList.remove('show');
+  removeCurtain();
   bottomUi.style.display = 'none';
   homeScreen.classList.remove('hidden');
 });
@@ -1292,6 +1446,7 @@ document.getElementById('btnDrop').addEventListener('click', () => {
   addSelectedColors = [...baseColors];
   document.getElementById('btnAddBlackInk').classList.toggle('active', addSelectedColors.includes('#000000'));
   syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
+  curtainPanel.classList.remove('show');
   hexPanel.classList.add('show');
 });
 
@@ -1333,11 +1488,52 @@ btnApplyHex.addEventListener('click', () => {
   }
 });
 
-// 画像保存（PNG）
+// 幕（スクラッチ層）メニュー操作
+btnCurtainOpen.addEventListener('click', () => {
+  hexPanel.classList.remove('show');
+  setCurtainPickerColor(curtainColor);
+  curtainPanel.classList.add('show');
+});
+
+btnCloseCurtain.addEventListener('click', () => {
+  curtainPanel.classList.remove('show');
+});
+
+btnCurtainWhite.addEventListener('click', () => setCurtainPickerColor('#FFFFFF'));
+btnCurtainBlack.addEventListener('click', () => setCurtainPickerColor('#000000'));
+
+btnApplyCurtain.addEventListener('click', () => {
+  curtainPanel.classList.remove('show');
+  applyCurtain(curtainColor);
+  showToast('幕をかけました！なぞって削ろう');
+});
+
+btnCurtainRemove.addEventListener('click', () => {
+  removeCurtain();
+  showToast('幕をはがしました');
+});
+
+curtainOpacitySlider.addEventListener('input', (e) => {
+  curtainOpacity = Number(e.target.value) / 100;
+  curtainCanvas.style.opacity = curtainOpacity;
+});
+
+// 画像保存（PNG：幕が出ている場合は下のマーブル模様＋幕を合成保存）
 document.getElementById('btnSave').addEventListener('click', () => {
   const link = document.createElement('a');
   link.download = `marble-ink-${Date.now()}.png`;
-  link.href = canvas.toDataURL('image/png');
+  if (curtainActive) {
+    const outCanvas = document.createElement('canvas');
+    outCanvas.width = canvas.width;
+    outCanvas.height = canvas.height;
+    const outCtx = outCanvas.getContext('2d');
+    outCtx.drawImage(canvas, 0, 0);
+    outCtx.globalAlpha = curtainOpacity;
+    outCtx.drawImage(curtainCanvas, 0, 0);
+    link.href = outCanvas.toDataURL('image/png');
+  } else {
+    link.href = canvas.toDataURL('image/png');
+  }
   link.click();
   showToast('画像を保存しました！');
 });
@@ -1345,6 +1541,8 @@ document.getElementById('btnSave').addEventListener('click', () => {
 // gaze.js との連携用ブリッジ
 window.MarbleApp = {
   smearInk,
+  scratchCurtainStroke,
+  isCurtainActive: () => curtainActive,
   getCurrentBrushRadius,
   getCanvasSize: () => ({ width, height }),
   clearOverlay,
@@ -1352,7 +1550,7 @@ window.MarbleApp = {
   overlayCtx,
   showToast,
   isPlaying: () => isPlaying && inputMode === 'gaze',
-  isPaletteOpen: () => hexPanel.classList.contains('show')
+  isPaletteOpen: () => hexPanel.classList.contains('show') || curtainPanel.classList.contains('show')
 };
 
 // 起動

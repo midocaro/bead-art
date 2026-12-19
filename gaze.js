@@ -254,14 +254,18 @@
     const stepSize = Math.max(4, radius * scale * 0.25);
     const steps = Math.max(1, Math.min(10, Math.ceil(moveDist / stepSize)));
 
-    for (let s = 1; s <= steps; s++) {
-      const t0 = (s - 1) / steps;
-      const t1 = s / steps;
-      const x0 = prevX + (nextX - prevX) * t0;
-      const y0 = prevY + (nextY - prevY) * t0;
-      const x1 = prevX + (nextX - prevX) * t1;
-      const y1 = prevY + (nextY - prevY) * t1;
-      app.smearInk(x0, y0, x1, y1, radius, 0.86);
+    if (app.isCurtainActive && app.isCurtainActive()) {
+      app.scratchCurtainStroke(prevX, prevY, nextX, nextY, radius);
+    } else {
+      for (let s = 1; s <= steps; s++) {
+        const t0 = (s - 1) / steps;
+        const t1 = s / steps;
+        const x0 = prevX + (nextX - prevX) * t0;
+        const y0 = prevY + (nextY - prevY) * t0;
+        const x1 = prevX + (nextX - prevX) * t1;
+        const y1 = prevY + (nextY - prevY) * t1;
+        app.smearInk(x0, y0, x1, y1, radius, 0.86);
+      }
     }
   }
 

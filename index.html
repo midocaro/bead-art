@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v3.8</title>
-  <link rel="stylesheet" href="style.css?v=3.8">
+  <title>マーブルインク・アート v3.9</title>
+  <link rel="stylesheet" href="style.css?v=3.9">
 </head>
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v3.8</div>
+    <div class="app-title">マーブルインク・アート v3.9</div>
   </div>
 
   <!-- 声モード用ミニ音量メーター -->
@@ -49,6 +49,8 @@
   <div id="toast" class="toast">画像を保存しました！</div>
 
   <canvas id="canvas"></canvas>
+  <!-- 幕（スクラッチ層）用キャンバス -->
+  <canvas id="curtainCanvas"></canvas>
   <!-- 現在位置インジケーター用オーバーレイ（保存画像には写り込みません） -->
   <canvas id="overlayCanvas"></canvas>
 
@@ -57,7 +59,7 @@
     <div class="home-card">
       <div class="home-top-bar">
         <div class="home-title-group">
-          <h1 class="home-title">マーブルインク・アート v3.8</h1>
+          <h1 class="home-title">マーブルインク・アート v3.9</h1>
           <p class="home-subtitle">季節（1月〜12月）や自分色で、掲示物・カード用のオリジナル背景を作ろう</p>
         </div>
         <button type="button" id="btnStart" class="btn-start">スタート ▶</button>
@@ -218,6 +220,28 @@
       </div>
     </div>
 
+    <!-- 幕の色えらびパレット（六角形カラーパレット） -->
+    <div class="hex-panel" id="curtainPanel">
+      <div class="hex-panel-header">
+        <span>幕（スクラッチ層）の色をえらぼう</span>
+        <button type="button" id="btnCloseCurtain" class="ctrl-btn btn-close-hex">閉じる</button>
+      </div>
+      <div class="hex-grid" id="curtainHexGrid"></div>
+      <div class="curtain-panel-preview">
+        <span>選択中の幕の色：</span>
+        <span id="curtainColorDot" class="preview-dot" style="background:#000000;"></span>
+      </div>
+      <div class="hex-actions">
+        <button type="button" id="btnCurtainWhite" class="bw-btn" style="padding:5px 10px; font-size:0.74rem;">
+          <span class="bw-dot" style="background:#FFFFFF; width:12px; height:12px;"></span>白
+        </button>
+        <button type="button" id="btnCurtainBlack" class="bw-btn active" style="padding:5px 10px; font-size:0.74rem;">
+          <span class="bw-dot" style="background:#000000; width:12px; height:12px;"></span>黒
+        </button>
+        <button type="button" id="btnApplyCurtain" class="ctrl-btn btn-curtain">この色で幕をかける</button>
+      </div>
+    </div>
+
     <!-- 折りたたまれた操作メニュー -->
     <div class="controls" id="controlsMenu">
       <!-- 声モード専用コントロール -->
@@ -236,6 +260,12 @@
         <input type="range" id="gazeSensSlider" class="sens-slider" min="50" max="200" value="105">
       </div>
 
+      <div class="curtain-menu-controls" id="curtainMenuControls">
+        <button type="button" id="btnCurtainOpen" class="ctrl-btn btn-curtain">🎭 幕をかける</button>
+        <span class="sens-label" id="curtainOpacityLabel" style="display:none;">幕の濃さ</span>
+        <input type="range" id="curtainOpacitySlider" class="sens-slider" min="15" max="100" value="100" style="display:none;">
+        <button type="button" id="btnCurtainRemove" class="ctrl-btn btn-curtain-remove" style="display:none;">幕をはがす</button>
+      </div>
       <button type="button" id="btnDrop" class="ctrl-btn btn-drop">インクを足す（色えらび）</button>
       <button type="button" id="btnSave" class="ctrl-btn btn-save">保存</button>
       <button type="button" id="btnHome" class="ctrl-btn btn-home">ホームへ戻る</button>
@@ -250,7 +280,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=3.8"></script>
-  <script src="gaze.js?v=3.8"></script>
+  <script src="app.js?v=3.9"></script>
+  <script src="gaze.js?v=3.9"></script>
 </body>
 </html>
