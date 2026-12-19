@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.11</title>
+  <title>マーブルインク・アート v2.0</title>
   <style>
     * {
       box-sizing: border-box;
@@ -54,6 +54,79 @@
       backdrop-filter: blur(8px);
     }
 
+    /* 声モード用：右上ミニ音量メーター（誤操作防止のためタップ無効） */
+    .voice-hud {
+      position: fixed;
+      top: 12px;
+      right: 16px;
+      z-index: 20;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      background: rgba(20, 23, 32, 0.76);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      padding: 6px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      pointer-events: none;
+    }
+
+    .voice-hud.show {
+      display: flex;
+    }
+
+    .voice-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #9ca3af;
+      transition: background 0.1s ease, transform 0.1s ease;
+    }
+
+    .voice-dot.active {
+      background: #2ecc71;
+      transform: scale(1.25);
+      box-shadow: 0 0 8px #2ecc71;
+    }
+
+    .voice-dot.paused {
+      background: #f59e0b;
+    }
+
+    .voice-meter-track {
+      position: relative;
+      width: 90px;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .voice-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4f8cff, #2ecc71, #facc15, #ff595e);
+      border-radius: 999px;
+      transition: width 0.05s linear;
+    }
+
+    .voice-meter-threshold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .voice-status-text {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #f3f4f6;
+      min-width: 44px;
+      text-align: right;
+    }
+
     /* ホーム画面（後ろのキャンバスが透けて見えるオーバーレイ） */
     .home-screen {
       position: fixed;
@@ -77,7 +150,7 @@
     .home-card {
       width: 100%;
       max-width: 560px;
-      max-height: calc(100vh - 32px);
+      max-height: calc(100vh - 28px);
       overflow-y: auto;
       background: rgba(255, 255, 255, 0.92);
       backdrop-filter: blur(14px);
@@ -88,12 +161,12 @@
       border: 1px solid rgba(255, 255, 255, 0.75);
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
       text-align: center;
     }
 
     .home-title {
-      font-size: 1.46rem;
+      font-size: 1.44rem;
       font-weight: 800;
       margin: 0;
       color: #1a202c;
@@ -109,7 +182,7 @@
     .home-section {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 6px;
       text-align: left;
     }
 
@@ -247,12 +320,12 @@
       color: #2b3140;
     }
 
-    .brush-row {
+    .brush-row, .mode-row {
       display: flex;
       gap: 8px;
     }
 
-    .brush-btn {
+    .brush-btn, .mode-btn {
       flex: 1;
       border: 2px solid #dfe4ee;
       background: rgba(245, 247, 251, 0.92);
@@ -265,10 +338,20 @@
       transition: all 0.15s ease;
     }
 
-    .brush-btn.active {
+    .mode-btn {
+      padding: 11px 8px;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .brush-btn.active, .mode-btn.active {
       border-color: #4f8cff;
       background: #edf4ff;
       color: #1d4ed8;
+      box-shadow: 0 4px 12px rgba(79, 140, 255, 0.22);
     }
 
     .btn-start {
@@ -329,8 +412,8 @@
       justify-content: center;
       align-items: center;
       gap: 8px;
-      padding: 8px 12px;
-      background: rgba(20, 23, 32, 0.86);
+      padding: 10px 14px;
+      background: rgba(20, 23, 32, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 18px;
       backdrop-filter: blur(10px);
@@ -339,6 +422,32 @@
 
     .controls.open {
       display: flex;
+    }
+
+    .voice-menu-controls {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+    }
+
+    .voice-menu-controls.show {
+      display: flex;
+    }
+
+    .sens-label {
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #e5e7eb;
+      white-space: nowrap;
+    }
+
+    .sens-slider {
+      width: 105px;
+      accent-color: #4f8cff;
+      cursor: pointer;
     }
 
     button.ctrl-btn {
@@ -357,6 +466,8 @@
       transform: scale(0.94);
     }
 
+    button.btn-pause { background: #f59e0b; }
+    button.btn-pause.paused { background: #10b981; }
     button.btn-drop { background: #a55eea; }
     button.btn-save { background: #2ecc71; }
     button.btn-home { background: #4f8cff; }
@@ -479,6 +590,12 @@
       pointer-events: none;
       transition: opacity 0.25s ease, transform 0.25s ease;
       z-index: 60;
+      text-align: center;
+      max-width: 90%;
+    }
+
+    .toast.error {
+      background: rgba(239, 68, 68, 0.95);
     }
 
     .toast.show {
@@ -510,7 +627,17 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.11</div>
+    <div class="app-title">マーブルインク・アート v2.0</div>
+  </div>
+
+  <!-- 声モード用ミニ音量メーター -->
+  <div class="voice-hud" id="voiceHud">
+    <span class="voice-dot" id="voiceDot"></span>
+    <div class="voice-meter-track">
+      <div class="voice-meter-fill" id="voiceMeterFill"></div>
+      <div class="voice-meter-threshold" id="voiceThresholdMark" style="left: 18%;"></div>
+    </div>
+    <span class="voice-status-text" id="voiceStatusText">待機中</span>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -520,8 +647,8 @@
   <!-- ホーム画面（背景に選択中の色がそのまま表示される） -->
   <div class="home-screen" id="homeScreen">
     <div class="home-card">
-      <h1 class="home-title">マーブルインク・アート v1.11</h1>
-      <p class="home-subtitle">キャンパスの色・テーマ・太さをえらんでスタートしよう</p>
+      <h1 class="home-title">マーブルインク・アート v2.0</h1>
+      <p class="home-subtitle">キャンパスの色・テーマ・操作モードをえらんでスタートしよう</p>
 
       <!-- ① キャンパスの色（白・黒・六角形パレット） -->
       <div class="home-section">
@@ -604,6 +731,15 @@
         </div>
       </div>
 
+      <!-- ④ 操作モード（スライドタッチ / 声） -->
+      <div class="home-section">
+        <div class="home-section-label">④ 操作モードをえらぶ</div>
+        <div class="mode-row" id="homeModeRow">
+          <button type="button" class="mode-btn active" data-mode="touch">👆 スライドタッチ</button>
+          <button type="button" class="mode-btn" data-mode="voice">🎤 声（発声）</button>
+        </div>
+      </div>
+
       <button type="button" id="btnStart" class="btn-start">スタート</button>
     </div>
   </div>
@@ -629,6 +765,12 @@
 
     <!-- 折りたたまれた操作メニュー -->
     <div class="controls" id="controlsMenu">
+      <!-- 声モード時のみ表示される調整コントロール -->
+      <div class="voice-menu-controls" id="voiceMenuControls">
+        <button type="button" id="btnVoicePause" class="ctrl-btn btn-pause">一時停止</button>
+        <span class="sens-label">しきい値</span>
+        <input type="range" id="sensSlider" class="sens-slider" min="5" max="60" value="18">
+      </div>
       <button type="button" id="btnDrop" class="ctrl-btn btn-drop">インクを足す</button>
       <button type="button" id="btnSave" class="ctrl-btn btn-save">保存</button>
       <button type="button" id="btnHome" class="ctrl-btn btn-home">ホームへ戻る</button>
@@ -663,16 +805,47 @@
     const hexPreview = document.getElementById('hexPreview');
     const btnApplyHex = document.getElementById('btnApplyHex');
 
+    // 声モード関連UI
+    const voiceHud = document.getElementById('voiceHud');
+    const voiceDot = document.getElementById('voiceDot');
+    const voiceMeterFill = document.getElementById('voiceMeterFill');
+    const voiceThresholdMark = document.getElementById('voiceThresholdMark');
+    const voiceStatusText = document.getElementById('voiceStatusText');
+    const voiceMenuControls = document.getElementById('voiceMenuControls');
+    const btnVoicePause = document.getElementById('btnVoicePause');
+    const sensSlider = document.getElementById('sensSlider');
+
     // 設定パラメータ
     let brushMode = '65';          // '36' | '65' | '105' | 'random'
     let colorTheme = 'custom';
-    let canvasBgColor = '#FFFFFF'; // キャンパスの地の色
+    let inputMode = 'touch';       // 'touch' | 'voice'
+    let canvasBgColor = '#FFFFFF';
     let menuOpen = false;
     let isPlaying = false;
 
     // ３タップ判定用
     let menuTapCount = 0;
     let menuTapTimer = null;
+
+    // Web Audio API（声モード）関連
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let voiceRafId = null;
+    let timeData = null;
+    let freqData = null;
+    let voicePaused = false;
+    let voiceThreshold = 18;       // 0〜100スケールでのしきい値
+    let wasVoiceActive = false;
+    let voiceSilenceFrames = 0;
+
+    // 声の筆（カーソル）の状態
+    let voiceCursor = {
+      x: 0,
+      y: 0,
+      angle: 0,
+      lastRippleTime: 0
+    };
 
     const PALETTES = {
       primary: ['#E60012', '#0068B7', '#FFD900', '#009944', '#FF7F00', '#7E2FA0'],
@@ -683,7 +856,6 @@
       sunset:  ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
     };
 
-    // スタート時は何も色を選択していない
     let customSelectedColors = [];
     let addSelectedColors = [];
 
@@ -694,7 +866,13 @@
     let tempPixels = null;
     const activePointers = new Map();
 
-    // 現在のブラシ半径を返す（ランダム対応）
+    function showToast(msg, isError = false) {
+      toast.textContent = msg;
+      toast.classList.toggle('error', isError);
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), isError ? 3200 : 1800);
+    }
+
     function getCurrentBrushRadius() {
       if (brushMode === 'random') {
         return 26 + Math.random() * 89;
@@ -742,7 +920,6 @@
       }
     }
 
-    // 背景色を変更して即時反映
     function setCanvasBgColor(hex, shouldRedraw = true) {
       canvasBgColor = hex.toUpperCase();
       currentBgDot.style.backgroundColor = canvasBgColor;
@@ -761,19 +938,15 @@
     }
 
     function buildAllPalettes() {
-      // ① キャンパスの色（背景のじの色）用パレット
       createHexPalette(bgHexGrid, (hex) => {
         setCanvasBgColor(hex, true);
       });
-      // 初期化時はまだcanvasサイズ未確定なのでUIだけ更新
       setCanvasBgColor('#FFFFFF', false);
 
-      // ② ホーム画面「自分色」インクパレット
       createHexPalette(homeHexGrid, (hex) => {
         toggleHomeCustomInk(hex);
       });
 
-      // ③ プレイ中「インクを足す」パレット
       createHexPalette(hexGrid, (hex) => {
         const idx = addSelectedColors.indexOf(hex);
         if (idx >= 0) {
@@ -846,6 +1019,10 @@
       canvas.style.width = window.innerWidth + 'px';
       canvas.style.height = window.innerHeight + 'px';
 
+      voiceCursor.x = width * 0.5;
+      voiceCursor.y = height * 0.5;
+      voiceCursor.angle = Math.random() * Math.PI * 2;
+
       splatterCanvas();
     }
 
@@ -856,7 +1033,6 @@
       document.body.style.backgroundColor = canvasBgColor;
       canvas.style.backgroundColor = canvasBgColor;
 
-      // どのテーマでもまずは選択したキャンパスの色（canvasBgColor）で塗る
       ctx.fillStyle = canvasBgColor;
       ctx.fillRect(0, 0, width, height);
 
@@ -871,7 +1047,6 @@
             drawInkDrop(cx, cy, r, color, 0.94);
           }
         } else {
-          // テーマ選択時（桜・原色・海など）もキャンパスの地色が見える余白を残して垂らす
           const baseCount = 36;
           for (let i = 0; i < baseCount; i++) {
             const cx = Math.random() * width;
@@ -945,6 +1120,9 @@
       tempPixels = new Uint8ClampedArray(pixels);
     }
 
+    /**
+     * マーブリング引き伸ばし関数（スライドタッチ・声モード共通）
+     */
     function smearInk(x0, y0, x1, y1, radius, strength = 0.85) {
       if (!pixels) return;
 
@@ -1027,6 +1205,269 @@
       ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
+    /**
+     * 声の波紋（放射状にインクを押し広げてマーブル模様を作る）
+     */
+    function rippleInk(cx, cy, radius, pushAmount = 14) {
+      if (!pixels) return;
+      const scale = width / window.innerWidth;
+      const r = radius * scale;
+      const rSq = r * r;
+
+      const minX = Math.max(0, Math.floor(cx - r));
+      const maxX = Math.min(width - 1, Math.ceil(cx + r));
+      const minY = Math.max(0, Math.floor(cy - r));
+      const maxY = Math.min(height - 1, Math.ceil(cy + r));
+
+      for (let y = minY; y <= maxY; y++) {
+        const rowOffset = y * width * 4;
+        for (let x = minX; x <= maxX; x++) {
+          const idx = rowOffset + x * 4;
+          tempPixels[idx]     = pixels[idx];
+          tempPixels[idx + 1] = pixels[idx + 1];
+          tempPixels[idx + 2] = pixels[idx + 2];
+          tempPixels[idx + 3] = 255;
+        }
+      }
+
+      const scaledPush = pushAmount * scale;
+
+      for (let y = minY; y <= maxY; y++) {
+        const dy = y - cy;
+        for (let x = minX; x <= maxX; x++) {
+          const dx = x - cx;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < rSq && distSq > 0.5) {
+            const dist = Math.sqrt(distSq);
+            const norm = dist / r;
+            // 波紋のように中心から外側へ押し出す
+            const wave = Math.sin(norm * Math.PI) * (1 - norm * 0.45);
+            const pull = wave * scaledPush;
+
+            let sx = x - (dx / dist) * pull;
+            let sy = y - (dy / dist) * pull;
+
+            if (sx < 0) sx = 0;
+            if (sx > width - 1) sx = width - 1;
+            if (sy < 0) sy = 0;
+            if (sy > height - 1) sy = height - 1;
+
+            const xL = Math.floor(sx);
+            const yT = Math.floor(sy);
+            const xR = Math.min(width - 1, xL + 1);
+            const yB = Math.min(height - 1, yT + 1);
+            const fx = sx - xL;
+            const fy = sy - yT;
+
+            const iTL = (yT * width + xL) * 4;
+            const iTR = (yT * width + xR) * 4;
+            const iBL = (yB * width + xL) * 4;
+            const iBR = (yB * width + xR) * 4;
+
+            const wTL = (1 - fx) * (1 - fy);
+            const wTR = fx * (1 - fy);
+            const wBL = (1 - fx) * fy;
+            const wBR = fx * fy;
+
+            const outIdx = (y * width + x) * 4;
+            const src = tempPixels;
+
+            pixels[outIdx]     = src[iTL] * wTL + src[iTR] * wTR + src[iBL] * wBL + src[iBR] * wBR;
+            pixels[outIdx + 1] = src[iTL + 1] * wTL + src[iTR + 1] * wTR + src[iBL + 1] * wBL + src[iBR + 1] * wBR;
+            pixels[outIdx + 2] = src[iTL + 2] * wTL + src[iTR + 2] * wTR + src[iBL + 2] * wBL + src[iBR + 2] * wBR;
+            pixels[outIdx + 3] = 255;
+          }
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
+    }
+
+    // =========================================
+    // 声（発声）モード：Web Audio API 処理
+    // =========================================
+    async function startVoiceEngine() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('このブラウザはマイク入力に対応していません', true);
+          return false;
+        }
+
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        analyser.smoothingTimeConstant = 0.72;
+        source.connect(analyser);
+
+        timeData = new Uint8Array(analyser.fftSize);
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+
+        voicePaused = false;
+        wasVoiceActive = false;
+        voiceSilenceFrames = 0;
+        voiceCursor.x = width * (0.25 + Math.random() * 0.5);
+        voiceCursor.y = height * (0.25 + Math.random() * 0.5);
+        voiceCursor.angle = Math.random() * Math.PI * 2;
+        voiceCursor.lastRippleTime = 0;
+
+        updateVoicePauseUI();
+        voiceHud.classList.add('show');
+        voiceMenuControls.classList.add('show');
+        voiceLoop();
+        return true;
+      } catch (err) {
+        console.error(err);
+        showToast('マイクの使用が許可されませんでした', true);
+        return false;
+      }
+    }
+
+    function stopVoiceEngine() {
+      if (voiceRafId) {
+        cancelAnimationFrame(voiceRafId);
+        voiceRafId = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      analyser = null;
+      voiceHud.classList.remove('show');
+      voiceMenuControls.classList.remove('show');
+    }
+
+    function updateVoicePauseUI() {
+      btnVoicePause.textContent = voicePaused ? '再開' : '一時停止';
+      btnVoicePause.classList.toggle('paused', voicePaused);
+      voiceDot.classList.toggle('paused', voicePaused);
+      if (voicePaused) {
+        voiceDot.classList.remove('active');
+        voiceStatusText.textContent = '停止中';
+      }
+    }
+
+    function voiceLoop() {
+      if (!isPlaying || inputMode !== 'voice' || !analyser) return;
+
+      analyser.getByteTimeDomainData(timeData);
+      analyser.getByteFrequencyData(freqData);
+
+      // 音量（RMS）を 0〜100 スケールへ変換
+      let sumSq = 0;
+      for (let i = 0; i < timeData.length; i++) {
+        const v = (timeData[i] - 128) / 128;
+        sumSq += v * v;
+      }
+      const rms = Math.sqrt(sumSq / timeData.length);
+      const volumeLevel = Math.min(100, rms * 280);
+
+      // メーター更新
+      voiceMeterFill.style.width = volumeLevel.toFixed(1) + '%';
+
+      if (voicePaused || hexPanel.classList.contains('show')) {
+        voiceDot.classList.remove('active');
+        voiceStatusText.textContent = voicePaused ? '停止中' : '選択中';
+        voiceRafId = requestAnimationFrame(voiceLoop);
+        return;
+      }
+
+      if (volumeLevel >= voiceThreshold) {
+        voiceDot.classList.add('active');
+        voiceStatusText.textContent = '反応中';
+        voiceSilenceFrames = 0;
+
+        // 声の高さ（周波数重心）を計算（0.0=低い声 〜 1.0=高い声）
+        let weightedSum = 0;
+        let magSum = 0;
+        const maxBin = Math.min(freqData.length, 160);
+        for (let i = 2; i < maxBin; i++) {
+          const mag = freqData[i];
+          weightedSum += i * mag;
+          magSum += mag;
+        }
+        const centroidBin = magSum > 0 ? weightedSum / magSum : 25;
+        const pitchNorm = Math.max(0, Math.min(1, (centroidBin - 6) / 65));
+
+        // 音量オーバー分（0.0〜1.0）
+        const intensity = Math.min(1, (volumeLevel - voiceThreshold) / Math.max(15, 100 - voiceThreshold));
+        const now = performance.now();
+
+        // 発声の立ち上がり（新しいフレーズ）のとき
+        if (!wasVoiceActive) {
+          // 少し離れた新しい位置からスタートするか、現在地から波紋を出す
+          if (now - voiceCursor.lastRippleTime > 380) {
+            const rippleRadius = (getCurrentBrushRadius() * (1.25 + intensity * 1.1));
+            rippleInk(voiceCursor.x, voiceCursor.y, rippleRadius, 12 + intensity * 20);
+            voiceCursor.lastRippleTime = now;
+          }
+          // 声の高さに応じた初期進行角度
+          voiceCursor.angle += (pitchNorm - 0.5) * 2.2;
+        }
+
+        // 声の高さでカーブの曲がり具合を変化させる（高い声ほど軽やかに旋回、低い声はゆったりうねる）
+        const turnRate = (pitchNorm - 0.48) * 0.34;
+        voiceCursor.angle += turnRate;
+
+        // 声の大きさで移動スピードと混ぜる太さを決定
+        const speed = (3.5 + intensity * 15) * (width / window.innerWidth);
+        const prevX = voiceCursor.x;
+        const prevY = voiceCursor.y;
+        let nextX = prevX + Math.cos(voiceCursor.angle) * speed;
+        let nextY = prevY + Math.sin(voiceCursor.angle) * speed;
+
+        // 画面端で柔らかく反射して内側へ戻る
+        const pad = 20 * (width / window.innerWidth);
+        if (nextX < pad || nextX > width - pad) {
+          voiceCursor.angle = Math.PI - voiceCursor.angle;
+          nextX = Math.max(pad, Math.min(width - pad, nextX));
+        }
+        if (nextY < pad || nextY > height - pad) {
+          voiceCursor.angle = -voiceCursor.angle;
+          nextY = Math.max(pad, Math.min(height - pad, nextY));
+        }
+
+        const baseRadius = getCurrentBrushRadius();
+        const dynamicRadius = baseRadius * (0.7 + intensity * 0.75);
+        smearInk(prevX, prevY, nextX, nextY, dynamicRadius, 0.88);
+
+        voiceCursor.x = nextX;
+        voiceCursor.y = nextY;
+        wasVoiceActive = true;
+      } else {
+        voiceDot.classList.remove('active');
+        voiceStatusText.textContent = '待機中';
+
+        // 一定時間静かになったら、次の発声のために起点を少し移動しておく
+        if (wasVoiceActive) {
+          voiceSilenceFrames++;
+          if (voiceSilenceFrames > 18) {
+            wasVoiceActive = false;
+            voiceSilenceFrames = 0;
+            voiceCursor.x = width * (0.14 + Math.random() * 0.72);
+            voiceCursor.y = height * (0.14 + Math.random() * 0.72);
+            voiceCursor.angle = Math.random() * Math.PI * 2;
+          }
+        }
+      }
+
+      voiceRafId = requestAnimationFrame(voiceLoop);
+    }
+
+    // =========================================
+    // ポインターイベント（スライドタッチ / 声モード時の場所指定）
+    // =========================================
     function toCanvasCoord(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
       return {
@@ -1038,11 +1479,19 @@
     function handlePointerDown(e) {
       if (!isPlaying) return;
       const p = toCanvasCoord(e.clientX, e.clientY);
+
+      if (inputMode === 'voice') {
+        // 声モード時はタップした場所を次の波紋・かき混ぜの起点にする
+        voiceCursor.x = p.x;
+        voiceCursor.y = p.y;
+        return;
+      }
+
       activePointers.set(e.pointerId, p);
     }
 
     function handlePointerMove(e) {
-      if (!isPlaying || !activePointers.has(e.pointerId)) return;
+      if (!isPlaying || inputMode !== 'touch' || !activePointers.has(e.pointerId)) return;
       const prev = activePointers.get(e.pointerId);
       const curr = toCanvasCoord(e.clientX, e.clientY);
 
@@ -1103,6 +1552,17 @@
       }
     });
 
+    // 声モードの一時停止・感度調整
+    btnVoicePause.addEventListener('click', () => {
+      voicePaused = !voicePaused;
+      updateVoicePauseUI();
+    });
+
+    sensSlider.addEventListener('input', (e) => {
+      voiceThreshold = Number(e.target.value);
+      voiceThresholdMark.style.left = voiceThreshold + '%';
+    });
+
     // ① 背景 白・黒ボタン
     btnBgWhite.addEventListener('click', () => setCanvasBgColor('#FFFFFF', true));
     btnBgBlack.addEventListener('click', () => setCanvasBgColor('#000000', true));
@@ -1144,17 +1604,37 @@
       });
     });
 
+    // ④ 操作モード選択（スライドタッチ / 声）
+    document.querySelectorAll('#homeModeRow .mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#homeModeRow .mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        inputMode = btn.dataset.mode;
+      });
+    });
+
     // スタートボタン
-    document.getElementById('btnStart').addEventListener('click', () => {
+    document.getElementById('btnStart').addEventListener('click', async () => {
+      isPlaying = true;
+      if (inputMode === 'voice') {
+        const ok = await startVoiceEngine();
+        if (!ok) {
+          isPlaying = false;
+          return;
+        }
+      } else {
+        stopVoiceEngine();
+      }
+
       homeScreen.classList.add('hidden');
       bottomUi.style.display = 'flex';
-      isPlaying = true;
       setMenuOpen(false);
     });
 
     // ホームへ戻るボタン
     document.getElementById('btnHome').addEventListener('click', () => {
       isPlaying = false;
+      stopVoiceEngine();
       setMenuOpen(false);
       hexPanel.classList.remove('show');
       bottomUi.style.display = 'none';
@@ -1204,12 +1684,10 @@
       link.download = `marble-ink-${Date.now()}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
-
-      toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 1800);
+      showToast('画像を保存しました！');
     });
 
-    // 起動（パレット生成 → リサイズ＆初回描画）
+    // 起動
     buildAllPalettes();
     resize();
   </script>
