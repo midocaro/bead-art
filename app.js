@@ -60,7 +60,7 @@ const btnVoicePause = document.getElementById('btnVoicePause');
 const sensSlider = document.getElementById('sensSlider');
 
 // 設定パラメータ
-let brushMode = '65';          // '36' | '65' | '105' | 'random'
+let brushMode = 'random';      // 常にランダム太さ
 let colorTheme = 'custom';
 let paletteTarget = 'bg';      // 'bg' | 'ink'
 let inputMode = 'touch';       // 'touch' | 'voice' | 'gaze'
@@ -1411,16 +1411,7 @@ document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
   });
 });
 
-// ③ ホーム画面の太さ選択
-document.querySelectorAll('#homeBrushRow .brush-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('#homeBrushRow .brush-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    brushMode = btn.dataset.brush;
-  });
-});
-
-// ④ 操作モード選択（タッチ / 声 / 視線）
+// ③ 操作モード選択（タッチ / 声 / 視線）
 document.querySelectorAll('#homeModeRow .mode-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('#homeModeRow .mode-btn').forEach(b => b.classList.remove('active'));
