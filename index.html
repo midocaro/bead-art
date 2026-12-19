@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ビーズアート・タッチ v1.1</title>
+  <title>マーブルインク・アート v1.0</title>
   <style>
     * {
       box-sizing: border-box;
@@ -18,7 +18,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #11131a;
+      background-color: #14161f;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
       color: #ffffff;
       touch-action: none;
@@ -28,7 +28,7 @@
       display: block;
       width: 100%;
       height: 100%;
-      cursor: pointer;
+      cursor: crosshair;
     }
 
     /* 画面上部タイトル */
@@ -38,19 +38,19 @@
       left: 16px;
       z-index: 20;
       pointer-events: none;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
     }
 
     .app-title {
       font-size: 1.05rem;
       font-weight: 700;
       letter-spacing: 0.04em;
-      background: rgba(17, 19, 26, 0.72);
+      background: rgba(17, 19, 26, 0.68);
       color: #ffffff;
       padding: 6px 14px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.22);
-      backdrop-filter: blur(6px);
+      backdrop-filter: blur(8px);
     }
 
     /* 下部コントロールパネル */
@@ -67,8 +67,8 @@
       gap: 6px 8px;
       padding: 8px 12px;
       max-width: calc(100% - 20px);
-      background: rgba(20, 23, 32, 0.85);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(20, 23, 32, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 18px;
       backdrop-filter: blur(10px);
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
@@ -78,14 +78,14 @@
       display: flex;
       align-items: center;
       gap: 4px;
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.09);
       padding: 4px 6px;
       border-radius: 12px;
     }
 
     .ctrl-label {
       font-size: 0.72rem;
-      color: #d0d6e8;
+      color: #d4daea;
       margin: 0 3px;
       white-space: nowrap;
     }
@@ -93,11 +93,11 @@
     button {
       border: none;
       border-radius: 9px;
-      padding: 6px 10px;
+      padding: 6px 11px;
       font-size: 0.8rem;
       font-weight: 600;
       color: #f0f3ff;
-      background: rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.14);
       cursor: pointer;
       transition: transform 0.1s ease, background 0.15s ease;
       white-space: nowrap;
@@ -113,19 +113,9 @@
       box-shadow: 0 2px 8px rgba(79, 140, 255, 0.45);
     }
 
-    /* 背景色スウォッチボタン */
-    button.bg-swatch {
-      width: 24px;
-      height: 24px;
-      padding: 0;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-    }
-
-    button.bg-swatch.active {
-      border-color: #4f8cff;
-      box-shadow: 0 0 0 2px #4f8cff;
-      background: transparent;
+    button.btn-drop {
+      background: #a55eea;
+      color: #ffffff;
     }
 
     button.btn-reset {
@@ -133,17 +123,9 @@
       color: #ffffff;
     }
 
-    button.btn-reset:hover {
-      background: #ff5252;
-    }
-
     button.btn-save {
       background: #2ecc71;
       color: #ffffff;
-    }
-
-    button.btn-save:hover {
-      background: #27ae60;
     }
 
     /* 完了トースト */
@@ -180,12 +162,8 @@
         gap: 5px;
       }
       button {
-        padding: 5px 8px;
-        font-size: 0.75rem;
-      }
-      button.bg-swatch {
-        width: 22px;
-        height: 22px;
+        padding: 5px 9px;
+        font-size: 0.76rem;
       }
     }
   </style>
@@ -193,7 +171,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">ビーズアート・タッチ v1.1</div>
+    <div class="app-title">マーブルインク・アート v1.0</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -201,306 +179,271 @@
   <canvas id="canvas"></canvas>
 
   <div class="controls" id="controls">
-    <!-- ビーズサイズ -->
+    <!-- 混ぜる太さ -->
     <div class="ctrl-group">
-      <span class="ctrl-label">ビーズ</span>
-      <button type="button" data-size="large">大</button>
-      <button type="button" data-size="medium" class="active">中</button>
-      <button type="button" data-size="small">小</button>
+      <span class="ctrl-label">太さ</span>
+      <button type="button" data-brush="36">細</button>
+      <button type="button" data-brush="65" class="active">中</button>
+      <button type="button" data-brush="105">太</button>
     </div>
 
-    <!-- かき分け幅（細め・優しめに調整） -->
-    <div class="ctrl-group">
-      <span class="ctrl-label">幅</span>
-      <button type="button" data-brush="28" class="active">細</button>
-      <button type="button" data-brush="52">中</button>
-      <button type="button" data-brush="88">太</button>
-    </div>
-
-    <!-- ビーズ色テーマ -->
+    <!-- インクのテーマ -->
     <div class="ctrl-group">
       <span class="ctrl-label">色</span>
-      <button type="button" data-theme="rainbow" class="active">虹</button>
+      <button type="button" data-theme="vivid" class="active">ビビッド</button>
       <button type="button" data-theme="pastel">パステル</button>
       <button type="button" data-theme="ocean">海</button>
-    </div>
-
-    <!-- 背景色 -->
-    <div class="ctrl-group">
-      <span class="ctrl-label">背景</span>
-      <button type="button" class="bg-swatch active" data-bg="#11131a" title="黒" style="background-color:#11131a;"></button>
-      <button type="button" class="bg-swatch" data-bg="#f8f9fa" title="白" style="background-color:#f8f9fa;"></button>
-      <button type="button" class="bg-swatch" data-bg="#102542" title="紺" style="background-color:#102542;"></button>
-      <button type="button" class="bg-swatch" data-bg="#f3ebd8" title="生成り" style="background-color:#f3ebd8;"></button>
+      <button type="button" data-theme="sunset">夕焼け</button>
     </div>
 
     <!-- アクション -->
-    <button type="button" id="btnReset" class="btn-reset">ならす</button>
+    <button type="button" id="btnDrop" class="btn-drop">インクを足す</button>
+    <button type="button" id="btnReset" class="btn-reset">新しく垂らす</button>
     <button type="button" id="btnSave" class="btn-save">保存</button>
   </div>
 
   <script>
     const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const toast = document.getElementById('toast');
 
     // 設定パラメータ
-    let beadSizeKey = 'medium'; // large / medium / small
-    let brushRadius = 28;       // かき分けの半径（v1.1で細め・繊細に調整）
-    let colorTheme = 'rainbow'; // rainbow / pastel / ocean
-    let bgColor = '#11131a';    // 背景色
-
-    const SIZE_CONFIG = {
-      large:  { radius: 13, gap: 1.5 },
-      medium: { radius: 9,  gap: 1.2 },
-      small:  { radius: 6,  gap: 1.0 }
-    };
+    let brushRadius = 65;      // 混ぜるブラシ半径
+    let colorTheme = 'vivid';  // 色テーマ
 
     const PALETTES = {
-      rainbow: [
-        '#FF595E', '#FF924C', '#FFCA3A', '#8AC926',
-        '#1982C4', '#6A4C93', '#FF66C4', '#00D4FF'
-      ],
-      pastel: [
-        '#FFB3BA', '#FFDFBA', '#FFFFBA', '#BAFFC9',
-        '#BAE1FF', '#E2BAFF', '#FFC8E2', '#B5F2EA'
-      ],
-      ocean: [
-        '#00B4D8', '#0096C7', '#48CAE4', '#90E0EF',
-        '#ADE8F4', '#023E8A', '#0077B6', '#64DFDF'
-      ]
+      vivid:  ['#FF3E6C', '#FF9F1C', '#FFEA00', '#06D6A0', '#118AB2', '#7B2CBF', '#00F5D4', '#FFFFFF'],
+      pastel: ['#FFB5A7', '#FCD5CE', '#F8EDEB', '#B8F2E6', '#AED9E0', '#E2C2FF', '#FFF1A8', '#FFC8DD'],
+      ocean:  ['#03045E', '#0077B6', '#00B4D8', '#48CAE4', '#90E0EF', '#CAF0F8', '#023E8A', '#64DFDF'],
+      sunset: ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
     };
 
     let width = 0;
     let height = 0;
-    let dpr = 1;
-    let beads = [];
-    let maxRadius = 10;
+    let imgData = null;
+    let pixels = null;
+    let tempPixels = null;
 
     // ポインター管理（マルチタッチ対応）
     const activePointers = new Map();
 
-    // ビーズを画面いっぱいに敷き詰める
-    function initBeads() {
-      const cfg = SIZE_CONFIG[beadSizeKey];
-      const r = cfg.radius;
-      maxRadius = r * 1.05;
-      const step = r * 2 + cfg.gap;
+    // リサイズとキャンバス初期化
+    function resize() {
+      // 処理速度と画質のバランス（長辺が最大900px前後になるように内部解像度を調整）
+      const maxDim = 820;
+      const scale = Math.min(1, maxDim / Math.max(window.innerWidth, window.innerHeight));
+      width = Math.max(1, Math.floor(window.innerWidth * scale));
+      height = Math.max(1, Math.floor(window.innerHeight * scale));
+
+      canvas.width = width;
+      canvas.height = height;
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+
+      splatterCanvas();
+    }
+
+    // 画面いっぱいに無作為にカラフルなインクを垂らす
+    function splatterCanvas() {
       const palette = PALETTES[colorTheme];
 
-      beads = [];
-      let row = 0;
-      for (let y = r; y < height - r * 0.2; y += step * 0.88) {
-        const offsetX = (row % 2 === 0) ? 0 : step * 0.5;
-        for (let x = r - offsetX; x < width + r * 0.5; x += step) {
-          if (x < r * 0.5 || x > width - r * 0.5) continue;
-          const color = palette[Math.floor(Math.random() * palette.length)];
-          beads.push({
-            x: x,
-            y: y,
-            vx: 0,
-            vy: 0,
-            r: r * (0.95 + Math.random() * 0.08),
-            color: color
-          });
-        }
-        row++;
+      // ベースの背景色（テーマの最初の色を少し暗く敷く）
+      ctx.fillStyle = '#181a24';
+      ctx.fillRect(0, 0, width, height);
+
+      // 大きなベースインクを広げて隙間なく埋める
+      const baseCount = 65;
+      for (let i = 0; i < baseCount; i++) {
+        const cx = Math.random() * width;
+        const cy = Math.random() * height;
+        const r = (Math.min(width, height) * (0.12 + Math.random() * 0.22));
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        drawInkDrop(cx, cy, r, color, 0.92);
       }
+
+      // 中〜小サイズのカラフルなインクを無作為に垂らす
+      const dropCount = 90;
+      for (let i = 0; i < dropCount; i++) {
+        const cx = Math.random() * width;
+        const cy = Math.random() * height;
+        const r = (Math.min(width, height) * (0.025 + Math.random() * 0.08));
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        drawInkDrop(cx, cy, r, color, 0.95);
+      }
+
+      syncImageBuffer();
     }
 
-    function resize() {
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      canvas.style.width = width + 'px';
-      canvas.style.height = height + 'px';
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      initBeads();
+    // 1滴のインク（少しゆらぎのある円）を描く
+    function drawInkDrop(cx, cy, r, color, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+
+      const steps = 20;
+      for (let i = 0; i <= steps; i++) {
+        const angle = (i / steps) * Math.PI * 2;
+        const wobble = 0.88 + Math.random() * 0.24;
+        const px = cx + Math.cos(angle) * r * wobble;
+        const py = cy + Math.sin(angle) * r * wobble;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ランダムなインクを少し追加で垂らす
+    function addMoreDrops(count = 14) {
+      const palette = PALETTES[colorTheme];
+      for (let i = 0; i < count; i++) {
+        const cx = Math.random() * width;
+        const cy = Math.random() * height;
+        const r = Math.min(width, height) * (0.03 + Math.random() * 0.06);
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        drawInkDrop(cx, cy, r, color, 0.95);
+      }
+      syncImageBuffer();
+    }
+
+    // ピクセルバッファを同期
+    function syncImageBuffer() {
+      imgData = ctx.getImageData(0, 0, width, height);
+      pixels = imgData.data;
+      tempPixels = new Uint8ClampedArray(pixels);
     }
 
     /**
-     * 共通の力場関数（今後の視線入力・音声波紋からもそのまま呼び出せます）
+     * 共通のインク混ぜ関数（マーブリング変形）
+     * 将来の「視線入力」「音声波紋」からもこの関数を呼ぶだけで同じように混ざります
      */
-    function applyForce(px, py, radius, strength) {
-      const rSq = radius * radius;
-      for (let i = 0; i < beads.length; i++) {
-        const b = beads[i];
-        const dx = b.x - px;
-        const dy = b.y - py;
-        const distSq = dx * dx + dy * dy;
+    function smearInk(x0, y0, x1, y1, radius, strength = 0.85) {
+      if (!pixels) return;
 
-        if (distSq < rSq && distSq > 0.0001) {
-          const dist = Math.sqrt(distSq);
-          const falloff = (radius - dist) / radius;
-          const force = falloff * strength;
-          b.vx += (dx / dist) * force;
-          b.vy += (dy / dist) * force;
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const moveDist = Math.hypot(dx, dy);
+      if (moveDist < 0.2) return;
+
+      // 内部キャンバス座標系での半径
+      const scale = width / window.innerWidth;
+      const r = radius * scale;
+      const rSq = r * r;
+
+      const minX = Math.max(0, Math.floor(Math.min(x0, x1) - r));
+      const maxX = Math.min(width - 1, Math.ceil(Math.max(x0, x1) + r));
+      const minY = Math.max(0, Math.floor(Math.min(y0, y1) - r));
+      const maxY = Math.min(height - 1, Math.ceil(Math.max(y0, y1) + r));
+
+      // 対象範囲だけをコピーして逆マッピング（液体を引き伸ばす計算）
+      for (let y = minY; y <= maxY; y++) {
+        const rowOffset = y * width * 4;
+        for (let x = minX; x <= maxX; x++) {
+          const idx = rowOffset + x * 4;
+          tempPixels[idx]     = pixels[idx];
+          tempPixels[idx + 1] = pixels[idx + 1];
+          tempPixels[idx + 2] = pixels[idx + 2];
+          tempPixels[idx + 3] = 255;
         }
       }
-    }
 
-    /**
-     * 空間グリッドを使った高速な衝突解決（ビーズ同士が重ならないように玉突き）
-     */
-    function resolveCollisions() {
-      const cellSize = maxRadius * 2.2;
-      const grid = new Map();
-      const len = beads.length;
+      for (let y = minY; y <= maxY; y++) {
+        const oy = y - y1;
+        for (let x = minX; x <= maxX; x++) {
+          const ox = x - x1;
+          const distSq = ox * ox + oy * oy;
 
-      // グリッドへ登録
-      for (let i = 0; i < len; i++) {
-        const b = beads[i];
-        const cx = Math.floor(b.x / cellSize);
-        const cy = Math.floor(b.y / cellSize);
-        const key = (cx + 1000) * 10000 + (cy + 1000);
-        let bucket = grid.get(key);
-        if (!bucket) {
-          bucket = [];
-          grid.set(key, bucket);
-        }
-        bucket.push(i);
-      }
+          if (distSq < rSq) {
+            const dist = Math.sqrt(distSq);
+            // 中心ほど強く引っ張り、縁に向けて滑らかに減衰
+            const falloff = Math.pow(1 - dist / r, 1.6);
+            const pull = falloff * strength;
 
-      // 周囲9マスのビーズ同士で重なりを押し戻す
-      for (let i = 0; i < len; i++) {
-        const a = beads[i];
-        const cx = Math.floor(a.x / cellSize);
-        const cy = Math.floor(a.y / cellSize);
+            // 逆向きに色をサンプリングして引っ張る
+            let sx = x - dx * pull;
+            let sy = y - dy * pull;
 
-        for (let ox = -1; ox <= 1; ox++) {
-          for (let oy = -1; oy <= 1; oy++) {
-            const key = (cx + ox + 1000) * 10000 + (cy + oy + 1000);
-            const bucket = grid.get(key);
-            if (!bucket) continue;
+            if (sx < 0) sx = 0;
+            if (sx > width - 1) sx = width - 1;
+            if (sy < 0) sy = 0;
+            if (sy > height - 1) sy = height - 1;
 
-            for (let k = 0; k < bucket.length; k++) {
-              const j = bucket[k];
-              if (j <= i) continue;
+            // バイリニア補間（色がなめらかに混ざる）
+            const xL = Math.floor(sx);
+            const yT = Math.floor(sy);
+            const xR = Math.min(width - 1, xL + 1);
+            const yB = Math.min(height - 1, yT + 1);
+            const fx = sx - xL;
+            const fy = sy - yT;
 
-              const b = beads[j];
-              const dx = b.x - a.x;
-              const dy = b.y - a.y;
-              const minDist = a.r + b.r + 0.5;
-              const distSq = dx * dx + dy * dy;
+            const iTL = (yT * width + xL) * 4;
+            const iTR = (yT * width + xR) * 4;
+            const iBL = (yB * width + xL) * 4;
+            const iBR = (yB * width + xR) * 4;
 
-              if (distSq < minDist * minDist && distSq > 0.0001) {
-                const dist = Math.sqrt(distSq);
-                const overlap = (minDist - dist) * 0.5;
-                const nx = dx / dist;
-                const ny = dy / dist;
+            const wTL = (1 - fx) * (1 - fy);
+            const wTR = fx * (1 - fy);
+            const wBL = (1 - fx) * fy;
+            const wBR = fx * fy;
 
-                // 位置の押し戻し
-                a.x -= nx * overlap;
-                a.y -= ny * overlap;
-                b.x += nx * overlap;
-                b.y += ny * overlap;
+            const outIdx = (y * width + x) * 4;
+            const src = tempPixels;
 
-                // 速度の少しの受け渡し（玉突き感）
-                const push = overlap * 0.12;
-                a.vx -= nx * push;
-                a.vy -= ny * push;
-                b.vx += nx * push;
-                b.vy += ny * push;
-              }
-            }
+            // 少しだけ元の色と混ぜることで、絵の具のにじみ感を出す
+            const mix = 0.88;
+            const nr = src[iTL] * wTL + src[iTR] * wTR + src[iBL] * wBL + src[iBR] * wBR;
+            const ng = src[iTL + 1] * wTL + src[iTR + 1] * wTR + src[iBL + 1] * wBL + src[iBR + 1] * wBR;
+            const nb = src[iTL + 2] * wTL + src[iTR + 2] * wTR + src[iBL + 2] * wBL + src[iBR + 2] * wBR;
+
+            pixels[outIdx]     = pixels[outIdx] * (1 - mix) + nr * mix;
+            pixels[outIdx + 1] = pixels[outIdx + 1] * (1 - mix) + ng * mix;
+            pixels[outIdx + 2] = pixels[outIdx + 2] * (1 - mix) + nb * mix;
+            pixels[outIdx + 3] = 255;
           }
         }
       }
+
+      ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
-    // 物理更新
-    function updatePhysics() {
-      const friction = 0.80; // 摩擦を少し強めて落ち着きやすくする
-      const margin = 2;
-
-      for (let i = 0; i < beads.length; i++) {
-        const b = beads[i];
-        b.x += b.vx;
-        b.y += b.vy;
-        b.vx *= friction;
-        b.vy *= friction;
-
-        if (Math.abs(b.vx) < 0.02) b.vx = 0;
-        if (Math.abs(b.vy) < 0.02) b.vy = 0;
-      }
-
-      // 衝突判定（2回反復すると重なりが非常に減って綺麗になります）
-      resolveCollisions();
-      resolveCollisions();
-
-      // 画面端のクランプ
-      for (let i = 0; i < beads.length; i++) {
-        const b = beads[i];
-        if (b.x < b.r + margin) {
-          b.x = b.r + margin;
-          b.vx = Math.abs(b.vx) * 0.1;
-        } else if (b.x > width - b.r - margin) {
-          b.x = width - b.r - margin;
-          b.vx = -Math.abs(b.vx) * 0.1;
-        }
-
-        if (b.y < b.r + margin) {
-          b.y = b.r + margin;
-          b.vy = Math.abs(b.vy) * 0.1;
-        } else if (b.y > height - b.r - margin) {
-          b.y = height - b.r - margin;
-          b.vy = -Math.abs(b.vy) * 0.1;
-        }
-      }
-    }
-
-    // 描画
-    function render() {
-      ctx.fillStyle = bgColor;
-      ctx.fillRect(0, 0, width, height);
-
-      for (let i = 0; i < beads.length; i++) {
-        const b = beads[i];
-
-        // ビーズ本体
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-        ctx.fillStyle = b.color;
-        ctx.fill();
-
-        // 立体感のハイライト
-        ctx.beginPath();
-        ctx.arc(b.x - b.r * 0.28, b.y - b.r * 0.28, b.r * 0.24, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
-        ctx.fill();
-      }
-    }
-
-    function loop() {
-      updatePhysics();
-      render();
-      requestAnimationFrame(loop);
+    // 画面座標をキャンバス内部座標に変換
+    function toCanvasCoord(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left) * (width / rect.width),
+        y: (clientY - rect.top) * (height / rect.height)
+      };
     }
 
     // ポインターイベント（タッチ・マウス共通）
     function handlePointerDown(e) {
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      applyForce(e.clientX, e.clientY, brushRadius, 2.2);
+      const p = toCanvasCoord(e.clientX, e.clientY);
+      activePointers.set(e.pointerId, p);
     }
 
     function handlePointerMove(e) {
       if (!activePointers.has(e.pointerId)) return;
       const prev = activePointers.get(e.pointerId);
-      const currX = e.clientX;
-      const currY = e.clientY;
+      const curr = toCanvasCoord(e.clientX, e.clientY);
 
-      const dist = Math.hypot(currX - prev.x, currY - prev.y);
-      const steps = Math.max(1, Math.ceil(dist / 10));
+      // 速く動かしても途切れず滑らかなマーブル模様になるよう補間
+      const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+      const stepSize = Math.max(4, brushRadius * (width / window.innerWidth) * 0.22);
+      const steps = Math.max(1, Math.ceil(dist / stepSize));
+
       for (let s = 1; s <= steps; s++) {
-        const t = s / steps;
-        const ix = prev.x + (currX - prev.x) * t;
-        const iy = prev.y + (currY - prev.y) * t;
-        applyForce(ix, iy, brushRadius, 1.9);
+        const t0 = (s - 1) / steps;
+        const t1 = s / steps;
+        const x0 = prev.x + (curr.x - prev.x) * t0;
+        const y0 = prev.y + (curr.y - prev.y) * t0;
+        const x1 = prev.x + (curr.x - prev.x) * t1;
+        const y1 = prev.y + (curr.y - prev.y) * t1;
+        smearInk(x0, y0, x1, y1, brushRadius, 0.9);
       }
 
-      activePointers.set(e.pointerId, { x: currX, y: currY });
+      activePointers.set(e.pointerId, curr);
     }
 
     function handlePointerUp(e) {
@@ -513,17 +456,7 @@
     window.addEventListener('pointercancel', handlePointerUp);
     window.addEventListener('resize', resize);
 
-    // ボタン操作（サイズ）
-    document.querySelectorAll('button[data-size]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('button[data-size]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        beadSizeKey = btn.dataset.size;
-        initBeads();
-      });
-    });
-
-    // ボタン操作（幅）
+    // 太さボタン
     document.querySelectorAll('button[data-brush]').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('button[data-brush]').forEach(b => b.classList.remove('active'));
@@ -532,35 +465,30 @@
       });
     });
 
-    // ボタン操作（ビーズ色テーマ）
+    // 色テーマボタン
     document.querySelectorAll('button[data-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('button[data-theme]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         colorTheme = btn.dataset.theme;
-        initBeads();
+        splatterCanvas();
       });
     });
 
-    // ボタン操作（背景色）
-    document.querySelectorAll('button[data-bg]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('button[data-bg]').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        bgColor = btn.dataset.bg;
-        document.body.style.backgroundColor = bgColor;
-      });
+    // インクを足す
+    document.getElementById('btnDrop').addEventListener('click', () => {
+      addMoreDrops(16);
     });
 
-    // リセット（ならす）
+    // 新しく垂らす（リセット）
     document.getElementById('btnReset').addEventListener('click', () => {
-      initBeads();
+      splatterCanvas();
     });
 
     // 画像保存（PNG）
     document.getElementById('btnSave').addEventListener('click', () => {
       const link = document.createElement('a');
-      link.download = `bead-art-${Date.now()}.png`;
+      link.download = `marble-ink-${Date.now()}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
 
@@ -570,7 +498,6 @@
 
     // 起動
     resize();
-    loop();
   </script>
 </body>
 </html>
