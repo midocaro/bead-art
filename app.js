@@ -5,13 +5,17 @@ const overlayCtx = overlayCanvas.getContext('2d');
 
 const toast = document.getElementById('toast');
 const homeScreen = document.getElementById('homeScreen');
-const homeHexWrap = document.getElementById('homeHexWrap');
-const bgHexGrid = document.getElementById('bgHexGrid');
-const homeHexGrid = document.getElementById('homeHexGrid');
-const homeHexPreview = document.getElementById('homeHexPreview');
+
+// ホーム画面：共通パレット関連
+const tabBgColor = document.getElementById('tabBgColor');
+const tabInkColor = document.getElementById('tabInkColor');
 const currentBgDot = document.getElementById('currentBgDot');
-const btnBgWhite = document.getElementById('btnBgWhite');
-const btnBgBlack = document.getElementById('btnBgBlack');
+const btnSharedWhite = document.getElementById('btnSharedWhite');
+const btnSharedBlack = document.getElementById('btnSharedBlack');
+const paletteHint = document.getElementById('paletteHint');
+const btnHomeClearHex = document.getElementById('btnHomeClearHex');
+const sharedHexGrid = document.getElementById('sharedHexGrid');
+const homeHexPreview = document.getElementById('homeHexPreview');
 const voiceSubBox = document.getElementById('voiceSubBox');
 
 const bottomUi = document.getElementById('bottomUi');
@@ -39,8 +43,9 @@ const sensSlider = document.getElementById('sensSlider');
 // 設定パラメータ
 let brushMode = '65';          // '36' | '65' | '105' | 'random'
 let colorTheme = 'custom';
+let paletteTarget = 'bg';      // 'bg'（① キャンパスの色） | 'ink'（② 自分色インク）
 let inputMode = 'touch';       // 'touch' | 'voice'
-let voiceStyle = 'ring';       // 'ring'（ランダム声紋リング） | 'line'（声の5本ライン）
+let voiceStyle = 'ring';       // 'ring'（ランダム波紋） | 'line'（声の5本ライン）
 let canvasBgColor = '#FFFFFF';
 let menuOpen = false;
 let isPlaying = false;
@@ -60,18 +65,18 @@ let voicePaused = false;
 let voiceThreshold = 8;
 let wasVoiceActive = false;
 
-// 声紋リング（波紋）用の状態（ランダム位置で発生）
+// 声紋リング（波紋）用の状態（ランダム位置＆インクと同じ有機的なランダム形状）
 let activeRings = [];
 let lastRingSpawnTime = 0;
 let lastRingColor = null;
 
-// 声の5本ライン（波線）用の状態（常に5本が並走・無音は横一直線・音で大きく波打つ）
+// 声の5本ライン（波線）用の状態
 const LINE_COUNT = 5;
 const TRAIL_MAX_LEN = 22;
 let lineState = {
   x: 0,
   phase: 0,
-  prevPoints: null, // [{ x, y }, ...] x 5
+  prevPoints: null,
   trails: Array.from({ length: LINE_COUNT }, () => [])
 };
 
@@ -115,7 +120,6 @@ function clearOverlay() {
 
 /**
  * 声の5本ラインが「今どこを動いているか」をオーバーレイに描画
- * （本体キャンバスとは別レイヤーなので保存画像には写り込みません）
  */
 function drawLineIndicator(currentPoints, isLoud, intensity) {
   clearOverlay();
@@ -136,7 +140,6 @@ function drawLineIndicator(currentPoints, isLoud, intensity) {
   overlayCtx.lineTo(curScreenX, overlayCanvas.height);
   overlayCtx.stroke();
 
-  // 背景が白いときも見えるように黒の点線を少し重ねる
   overlayCtx.strokeStyle = isLoud ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.18)';
   overlayCtx.lineDashOffset = 6;
   overlayCtx.beginPath();
@@ -145,7 +148,7 @@ function drawLineIndicator(currentPoints, isLoud, intensity) {
   overlayCtx.stroke();
   overlayCtx.setLineDash([]);
 
-  // 2. 各ラインの直近の軌跡（しっぽ）＋ 先端の光るマーカー
+  // 2. 各ラインの直近の軌跡＋先端の光るマーカー
   for (let i = 0; i < currentPoints.length; i++) {
     const trail = lineState.trails[i];
     if (trail && trail.length > 1) {
@@ -156,14 +159,12 @@ function drawLineIndicator(currentPoints, isLoud, intensity) {
         if (t === 0) overlayCtx.moveTo(tx, ty);
         else overlayCtx.lineTo(tx, ty);
       }
-      // 外側（黒の縁取り）
       overlayCtx.strokeStyle = isLoud ? 'rgba(0, 0, 0, 0.45)' : 'rgba(0, 0, 0, 0.25)';
       overlayCtx.lineWidth = isLoud ? 6 : 3.5;
       overlayCtx.lineCap = 'round';
       overlayCtx.lineJoin = 'round';
       overlayCtx.stroke();
 
-      // 内側（白〜シアン）
       overlayCtx.strokeStyle = isLoud ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 255, 255, 0.65)';
       overlayCtx.lineWidth = isLoud ? 3 : 1.8;
       overlayCtx.stroke();
@@ -173,7 +174,6 @@ function drawLineIndicator(currentPoints, isLoud, intensity) {
     const py = currentPoints[i].y * scaleY;
     const dotR = isLoud ? (9 + intensity * 7) : 6.5;
 
-    // 外側の発光リング（反応中は大きく光る）
     if (isLoud) {
       overlayCtx.beginPath();
       overlayCtx.arc(px, py, dotR + 6 + intensity * 6, 0, Math.PI * 2);
@@ -181,7 +181,6 @@ function drawLineIndicator(currentPoints, isLoud, intensity) {
       overlayCtx.fill();
     }
 
-    // どんな背景色でもハッキリ見える「黒枠＋白丸＋中心カラー」マーカー
     overlayCtx.beginPath();
     overlayCtx.arc(px, py, dotR, 0, Math.PI * 2);
     overlayCtx.fillStyle = isLoud ? '#FFFFFF' : 'rgba(255, 255, 255, 0.9)';
@@ -238,33 +237,78 @@ function createHexPalette(containerEl, onToggleColor) {
   }
 }
 
+// ホーム画面の共通パレット：対象（① キャンバス色 / ② 自分色インク）を切り替え
+function setPaletteTarget(target) {
+  paletteTarget = target;
+  tabBgColor.classList.toggle('active', target === 'bg');
+  tabInkColor.classList.toggle('active', target === 'ink');
+
+  if (target === 'ink') {
+    // 自分色インクを選ぶタブを開いたらテーマも自動で「自分色」にする
+    if (colorTheme !== 'custom') {
+      colorTheme = 'custom';
+      document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.theme === 'custom');
+      });
+      splatterCanvas();
+    }
+    paletteHint.textContent = 'タップでインクが落ちるよ';
+    btnHomeClearHex.style.display = 'inline-block';
+    homeHexPreview.style.display = 'flex';
+  } else {
+    paletteHint.textContent = '背景のじの色をタップ';
+    btnHomeClearHex.style.display = 'none';
+    homeHexPreview.style.display = 'none';
+  }
+
+  syncSharedPaletteUI();
+}
+
+function syncSharedPaletteUI() {
+  if (paletteTarget === 'bg') {
+    btnSharedWhite.classList.toggle('active', canvasBgColor === '#FFFFFF');
+    btnSharedBlack.classList.toggle('active', canvasBgColor === '#000000');
+    sharedHexGrid.querySelectorAll('.hex-cell').forEach(cell => {
+      cell.classList.toggle('selected', cell.dataset.hex === canvasBgColor);
+    });
+  } else {
+    btnSharedWhite.classList.toggle('active', customSelectedColors.includes('#FFFFFF'));
+    btnSharedBlack.classList.toggle('active', customSelectedColors.includes('#000000'));
+    syncPaletteUI(sharedHexGrid, homeHexPreview, customSelectedColors);
+  }
+}
+
 function setCanvasBgColor(hex, shouldRedraw = true) {
   canvasBgColor = hex.toUpperCase();
   currentBgDot.style.backgroundColor = canvasBgColor;
-  btnBgWhite.classList.toggle('active', canvasBgColor === '#FFFFFF');
-  btnBgBlack.classList.toggle('active', canvasBgColor === '#000000');
-
-  bgHexGrid.querySelectorAll('.hex-cell').forEach(cell => {
-    cell.classList.toggle('selected', cell.dataset.hex === canvasBgColor);
-  });
 
   document.body.style.backgroundColor = canvasBgColor;
   canvas.style.backgroundColor = canvasBgColor;
+  syncSharedPaletteUI();
+
   if (shouldRedraw) {
     splatterCanvas();
   }
 }
 
+function handleSharedColorClick(hex) {
+  const upperHex = hex.toUpperCase();
+  if (paletteTarget === 'bg') {
+    setCanvasBgColor(upperHex, true);
+  } else {
+    toggleHomeCustomInk(upperHex);
+  }
+}
+
 function buildAllPalettes() {
-  createHexPalette(bgHexGrid, (hex) => {
-    setCanvasBgColor(hex, true);
+  // ホーム画面の共通パレット（1つだけ）
+  createHexPalette(sharedHexGrid, (hex) => {
+    handleSharedColorClick(hex);
   });
   setCanvasBgColor('#FFFFFF', false);
+  setPaletteTarget('bg');
 
-  createHexPalette(homeHexGrid, (hex) => {
-    toggleHomeCustomInk(hex);
-  });
-
+  // プレイ中「インクを足す（色えらび）」パレット
   createHexPalette(hexGrid, (hex) => {
     const idx = addSelectedColors.indexOf(hex);
     if (idx >= 0) {
@@ -275,7 +319,6 @@ function buildAllPalettes() {
     syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
   });
 
-  syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
   syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
 }
 
@@ -288,8 +331,7 @@ function toggleHomeCustomInk(hex) {
     customSelectedColors.push(hex);
     dropSingleColorCluster(hex, 8);
   }
-  syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
-  document.getElementById('btnHomeBlackInk').classList.toggle('active', customSelectedColors.includes('#000000'));
+  syncSharedPaletteUI();
 }
 
 function syncPaletteUI(gridEl, previewEl, colorList) {
@@ -342,7 +384,6 @@ function resize() {
   canvas.style.width = window.innerWidth + 'px';
   canvas.style.height = window.innerHeight + 'px';
 
-  // オーバーレイはディスプレイ解像度に合わせてくっきり描画
   overlayCanvas.width = window.innerWidth;
   overlayCanvas.height = window.innerHeight;
   clearOverlay();
@@ -538,20 +579,55 @@ function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
 }
 
 /**
- * 声紋リング（波紋）の1ステップをキャンバスへ適用
+ * インクを落としたときと同じような、有機的でランダムなゆらぎの輪郭テーブルを生成
+ * （規則的な星形ではなく、丸みのある不規則なインクの染み形状）
  */
-function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, petals, phase, swirlDir) {
+function createOrganicProfile(pointsCount = 16, variance = 0.24) {
+  const raw = [];
+  for (let i = 0; i < pointsCount; i++) {
+    raw.push(1.0 + (Math.random() * 2 - 1) * variance);
+  }
+  // 2回軽く平滑化してトゲを消し、インクらしい自然なゆらぎにする
+  let cur = raw;
+  for (let pass = 0; pass < 2; pass++) {
+    const next = [];
+    for (let i = 0; i < pointsCount; i++) {
+      const prev = cur[(i - 1 + pointsCount) % pointsCount];
+      const mid  = cur[i];
+      const nxt  = cur[(i + 1) % pointsCount];
+      next.push(prev * 0.25 + mid * 0.5 + nxt * 0.25);
+    }
+    cur = next;
+  }
+  return cur;
+}
+
+// 角度（-PI..PI）から滑らかなコサイン補間で輪郭倍率を取得
+function sampleOrganicProfile(profile, angle, rotationOffset) {
+  const n = profile.length;
+  let a = (angle + rotationOffset) % (Math.PI * 2);
+  if (a < 0) a += Math.PI * 2;
+  const f = (a / (Math.PI * 2)) * n;
+  const i0 = Math.floor(f) % n;
+  const i1 = (i0 + 1) % n;
+  const t = f - Math.floor(f);
+  const mu = (1 - Math.cos(t * Math.PI)) * 0.5;
+  return profile[i0] * (1 - mu) + profile[i1] * mu;
+}
+
+/**
+ * 声紋リング（有機的なランダム形状の波紋）の1ステップをキャンバスへ適用
+ */
+function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile, rotationOffset) {
   if (!pixels) return;
 
-  const outerR = ringR + bandHalfWidth;
-  const innerR = Math.max(0, ringR - bandHalfWidth);
-  const outerRSq = outerR * outerR;
-  const innerRSq = innerR * innerR;
-
-  const minX = Math.max(0, Math.floor(cx - outerR));
-  const maxX = Math.min(width - 1, Math.ceil(cx + outerR));
-  const minY = Math.max(0, Math.floor(cy - outerR));
-  const maxY = Math.min(height - 1, Math.ceil(cy + outerR));
+  // 輪郭の最大膨らみを考慮したバウンディングボックス
+  const maxShape = 1.28;
+  const outerBound = ringR * maxShape + bandHalfWidth;
+  const minX = Math.max(0, Math.floor(cx - outerBound));
+  const maxX = Math.min(width - 1, Math.ceil(cx + outerBound));
+  const minY = Math.max(0, Math.floor(cy - outerBound));
+  const maxY = Math.min(height - 1, Math.ceil(cy + outerBound));
 
   if (minX >= maxX || minY >= maxY) return;
 
@@ -571,20 +647,23 @@ function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, petals, 
     for (let x = minX; x <= maxX; x++) {
       const dx = x - cx;
       const distSq = dx * dx + dy * dy;
+      if (distSq <= 0.5) continue;
 
-      if (distSq <= outerRSq && distSq >= innerRSq && distSq > 0.5) {
-        const dist = Math.sqrt(distSq);
-        const bandNorm = 1 - Math.abs(dist - ringR) / bandHalfWidth;
-        const angle = Math.atan2(dy, dx);
+      const dist = Math.sqrt(distSq);
+      const angle = Math.atan2(dy, dx);
+      // その角度での波紋半径（インクの染みと同じランダムなゆらぎ）
+      const shapeScale = sampleOrganicProfile(profile, angle, rotationOffset);
+      const localRingR = ringR * shapeScale;
+      const diff = Math.abs(dist - localRingR);
 
-        const voiceMod = 0.65 + 0.55 * Math.sin(angle * petals + phase);
-        const radialPull = bandNorm * bandNorm * pushStrength * voiceMod;
-        const tangentPull = radialPull * 0.22 * swirlDir;
+      if (diff < bandHalfWidth) {
+        const bandNorm = 1 - diff / bandHalfWidth;
+        const pull = bandNorm * bandNorm * pushStrength * (0.85 + 0.3 * shapeScale);
 
         const nx = dx / dist;
         const ny = dy / dist;
-        let sx = x - (nx * radialPull - ny * tangentPull);
-        let sy = y - (ny * radialPull + nx * tangentPull);
+        let sx = x - nx * pull;
+        let sy = y - ny * pull;
 
         if (sx < 0) sx = 0;
         if (sx > width - 1) sx = width - 1;
@@ -757,7 +836,6 @@ function voiceLoop() {
   const rawIntensity = isLoud
     ? Math.min(1, (volumeLevel - voiceThreshold) / Math.max(12, 80 - voiceThreshold))
     : 0;
-  // 中くらいの声でもダイナミックに反応しやすいカーブ
   const intensity = isLoud ? Math.pow(rawIntensity, 0.72) : 0;
 
   if (isLoud) {
@@ -769,12 +847,12 @@ function voiceLoop() {
   }
 
   // =========================================
-  // パターンA：🌊 声紋リング（ランダムな位置で発生）
+  // パターンA：🌊 声紋リング（インクと同じ有機的なランダム形状の波紋）
   // =========================================
   if (voiceStyle === 'ring') {
     clearOverlay();
     const now = performance.now();
-    const maxScreenR = Math.hypot(width, height) * 0.48;
+    const maxScreenR = Math.hypot(width, height) * 0.45;
     const scale = width / window.innerWidth;
 
     if (isLoud && (!wasVoiceActive || now - lastRingSpawnTime > 280)) {
@@ -783,24 +861,24 @@ function voiceLoop() {
 
       dropFreshCenterInk(rx, ry, intensity);
 
-      const petals = Math.round(4 + pitchNorm * 10);
-      const basePhase = Math.random() * Math.PI * 2;
-      const basePush = (10 + intensity * 22) * scale;
-      const bandW = (getCurrentBrushRadius() * 0.52) * scale;
-      const swirlDir = Math.random() < 0.5 ? 1 : -1;
+      // 声の高さでわずかにゆらぎの細かさを変えつつ、星にならない自然なランダム輪郭を生成
+      const pointsCount = Math.round(12 + pitchNorm * 8);
+      const variance = 0.18 + intensity * 0.12;
+      const basePush = (10 + intensity * 20) * scale;
+      const bandW = (getCurrentBrushRadius() * 0.56) * scale;
+      const baseRot = Math.random() * Math.PI * 2;
 
       for (let k = 0; k < 3; k++) {
         activeRings.push({
           x: rx,
           y: ry,
-          r: (14 + k * 36) * scale,
+          r: (14 + k * 34) * scale,
           maxR: maxScreenR,
-          speed: (8 + intensity * 12) * scale,
+          speed: (7.5 + intensity * 11) * scale,
           bandW: Math.max(14, bandW),
           strength: basePush * (1 - k * 0.16),
-          petals: petals,
-          phase: basePhase + k * 0.6,
-          swirlDir: swirlDir
+          profile: createOrganicProfile(pointsCount, variance),
+          rotationOffset: baseRot + k * 0.4
         });
       }
       if (activeRings.length > 6) {
@@ -817,9 +895,8 @@ function voiceLoop() {
         ring.r,
         ring.bandW,
         ring.strength,
-        ring.petals,
-        ring.phase,
-        ring.swirlDir
+        ring.profile,
+        ring.rotationOffset
       );
       ring.r += ring.speed;
       ring.strength *= 0.962;
@@ -838,7 +915,6 @@ function voiceLoop() {
     const speedX = (5.0 + intensity * 6.0) * scale;
     lineState.x += speedX;
 
-    // 発声時は画面高さの最大28%まで大きくダイナミックに波打つ
     const waveAmp = isLoud ? (height * (0.065 + intensity * 0.215)) : 0;
     const waveFreq = isLoud ? (0.24 + pitchNorm * 0.78) : 0;
     lineState.phase += waveFreq;
@@ -851,7 +927,6 @@ function voiceLoop() {
       const pt = { x: lineState.x, y: cy };
       currentPoints.push(pt);
 
-      // オーバーレイ用の短い軌跡を更新
       lineState.trails[i].push(pt);
       if (lineState.trails[i].length > TRAIL_MAX_LEN) {
         lineState.trails[i].shift();
@@ -860,7 +935,6 @@ function voiceLoop() {
 
     if (lineState.prevPoints) {
       const baseRadius = getCurrentBrushRadius();
-      // 発声時はブラシも太く・引き伸ばしも強くして大きく混ぜる
       const radius = isLoud
         ? Math.max(36, baseRadius * (0.9 + intensity * 0.65))
         : Math.max(20, baseRadius * 0.45);
@@ -885,7 +959,6 @@ function voiceLoop() {
       }
     }
 
-    // 今どこを動いているかをオーバーレイに描画
     drawLineIndicator(currentPoints, isLoud, intensity);
 
     lineState.prevPoints = currentPoints;
@@ -1004,9 +1077,19 @@ sensSlider.addEventListener('input', (e) => {
   voiceThresholdMark.style.left = voiceThreshold + '%';
 });
 
-// ① 背景 白・黒ボタン
-btnBgWhite.addEventListener('click', () => setCanvasBgColor('#FFFFFF', true));
-btnBgBlack.addEventListener('click', () => setCanvasBgColor('#000000', true));
+// ホーム画面：共通パレットのタブ切替（① キャンパスの色 ⇔ ② 自分色インク）
+tabBgColor.addEventListener('click', () => setPaletteTarget('bg'));
+tabInkColor.addEventListener('click', () => setPaletteTarget('ink'));
+
+// 共通パレットの白・黒・クリアボタン
+btnSharedWhite.addEventListener('click', () => handleSharedColorClick('#FFFFFF'));
+btnSharedBlack.addEventListener('click', () => handleSharedColorClick('#000000'));
+
+btnHomeClearHex.addEventListener('click', () => {
+  customSelectedColors = [];
+  syncSharedPaletteUI();
+  splatterCanvas();
+});
 
 // ② ホーム画面のテーマ選択
 document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
@@ -1015,25 +1098,14 @@ document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
     btn.classList.add('active');
     colorTheme = btn.dataset.theme;
 
+    // 「自分色」を選んだら左パレットを自動で「② 自分色インク」タブへ切り替え
     if (colorTheme === 'custom') {
-      homeHexWrap.classList.add('show');
+      setPaletteTarget('ink');
     } else {
-      homeHexWrap.classList.remove('show');
+      setPaletteTarget('bg');
     }
     splatterCanvas();
   });
-});
-
-// ホーム内・自分色パレットの黒・クリア
-document.getElementById('btnHomeBlackInk').addEventListener('click', () => {
-  toggleHomeCustomInk('#000000');
-});
-
-document.getElementById('btnHomeClearHex').addEventListener('click', () => {
-  customSelectedColors = [];
-  document.getElementById('btnHomeBlackInk').classList.remove('active');
-  syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
-  splatterCanvas();
 });
 
 // ③ ホーム画面の太さ選択
@@ -1122,8 +1194,7 @@ btnApplyHex.addEventListener('click', () => {
   hexPanel.classList.remove('show');
   if (colorTheme === 'custom') {
     customSelectedColors = [...addSelectedColors];
-    document.getElementById('btnHomeBlackInk').classList.toggle('active', customSelectedColors.includes('#000000'));
-    syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
+    syncSharedPaletteUI();
   }
   addMoreDrops(addSelectedColors, 18);
 });

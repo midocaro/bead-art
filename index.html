@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v2.5</title>
+  <title>マーブルインク・アート v2.6</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v2.5</div>
+    <div class="app-title">マーブルインク・アート v2.6</div>
   </div>
 
   <!-- 声モード用ミニ音量メーター -->
@@ -28,71 +28,52 @@
   <!-- 現在位置インジケーター用オーバーレイ（保存画像には写り込みません） -->
   <canvas id="overlayCanvas"></canvas>
 
-  <!-- ホーム画面（iPad横画面向け2カラムレイアウト） -->
+  <!-- ホーム画面（iPad横画面向け2カラム・共通パレット1つ構成） -->
   <div class="home-screen" id="homeScreen">
     <div class="home-card">
       <div class="home-top-bar">
         <div class="home-title-group">
-          <h1 class="home-title">マーブルインク・アート v2.5</h1>
+          <h1 class="home-title">マーブルインク・アート v2.6</h1>
           <p class="home-subtitle">キャンパスの色・テーマ・操作モードをえらんでスタートしよう</p>
         </div>
         <button type="button" id="btnStart" class="btn-start">スタート ▶</button>
       </div>
 
       <div class="home-columns">
-        <!-- 左カラム：① キャンパスの色 ＋ ③ 太さ ＋ ④ 操作モード -->
+        <!-- 左カラム：共通カラーパレット（① キャンパスの色 / ② 自分色インク を切替） -->
         <div class="home-col home-col-left">
-          <!-- ① キャンパスの色 -->
-          <div class="home-section">
-            <div class="home-section-label">① キャンパスの色（背景のじの色）</div>
-            <div class="canvas-bg-box">
-              <div class="bw-row">
-                <button type="button" class="bw-btn active" id="btnBgWhite" data-bg="#FFFFFF">
+          <div class="palette-target-tabs">
+            <button type="button" class="target-tab active" id="tabBgColor" data-target="bg">
+              <span class="tab-badge-dot" id="currentBgDot" style="background:#FFFFFF;"></span>
+              ① キャンパスの色
+            </button>
+            <button type="button" class="target-tab" id="tabInkColor" data-target="ink">
+              🎨 ② 自分色インク
+            </button>
+          </div>
+
+          <div class="shared-palette-box">
+            <div class="palette-toolbar">
+              <div class="bw-group">
+                <button type="button" class="bw-btn active" id="btnSharedWhite">
                   <span class="bw-dot" style="background:#FFFFFF;"></span>白
                 </button>
-                <button type="button" class="bw-btn" id="btnBgBlack" data-bg="#000000">
+                <button type="button" class="bw-btn" id="btnSharedBlack">
                   <span class="bw-dot" style="background:#000000;"></span>黒
                 </button>
-                <div class="current-bg-badge">
-                  <span>現在：</span>
-                  <span id="currentBgDot" class="bw-dot" style="background:#FFFFFF;"></span>
-                </div>
               </div>
-              <div class="hex-grid" id="bgHexGrid"></div>
+              <span class="palette-hint" id="paletteHint">背景のじの色をタップ</span>
+              <button type="button" id="btnHomeClearHex" class="ctrl-btn btn-clear" style="display:none;">クリア</button>
             </div>
-          </div>
 
-          <!-- ③ まぜる太さ -->
-          <div class="home-section">
-            <div class="home-section-label">③ まぜる太さをえらぶ</div>
-            <div class="brush-row" id="homeBrushRow">
-              <button type="button" class="brush-btn" data-brush="36">細</button>
-              <button type="button" class="brush-btn active" data-brush="65">中</button>
-              <button type="button" class="brush-btn" data-brush="105">太</button>
-              <button type="button" class="brush-btn" data-brush="random">ランダム</button>
-            </div>
-          </div>
+            <div class="hex-grid" id="sharedHexGrid"></div>
 
-          <!-- ④ 操作モード -->
-          <div class="home-section">
-            <div class="home-section-label">④ 操作モードをえらぶ</div>
-            <div class="mode-row" id="homeModeRow">
-              <button type="button" class="mode-btn active" data-mode="touch">👆 スライドタッチ</button>
-              <button type="button" class="mode-btn" data-mode="voice">🎤 声（発声）</button>
-            </div>
-          </div>
-
-          <!-- 声モード選択時のみ表示：波紋 / 5本ラインの切替 -->
-          <div class="voice-sub-box" id="voiceSubBox">
-            <div class="home-section-label">声の模様パターンをえらぶ</div>
-            <div class="voice-style-row" id="homeVoiceStyleRow">
-              <button type="button" class="voice-style-btn active" data-vstyle="ring">🌊 声紋リング</button>
-              <button type="button" class="voice-style-btn" data-vstyle="line">〰️ 声の5本ライン</button>
-            </div>
+            <!-- 自分色モード時の選択色プレビュー -->
+            <div class="hex-selected-preview" id="homeHexPreview" style="display:none;"></div>
           </div>
         </div>
 
-        <!-- 右カラム：② インクのテーマ ＋ 自分色パレット -->
+        <!-- 右カラム：② インクのテーマ ＋ ③ 太さ ＋ ④ 操作モード -->
         <div class="home-col home-col-right">
           <!-- ② インクのテーマ -->
           <div class="home-section">
@@ -129,19 +110,33 @@
             </div>
           </div>
 
-          <!-- 自分色パレット -->
-          <div class="home-hex-wrap show" id="homeHexWrap">
-            <div class="home-hex-header">
-              <span>色をタップすると後ろにインクが落ちるよ</span>
-              <div style="display:flex; gap:6px;">
-                <button type="button" id="btnHomeBlackInk" class="bw-btn" style="padding:3px 9px; font-size:0.72rem;">
-                  <span class="bw-dot" style="background:#000000; width:12px; height:12px;"></span>黒
-                </button>
-                <button type="button" id="btnHomeClearHex" class="ctrl-btn btn-clear">クリア</button>
-              </div>
+          <!-- ③ まぜる太さ -->
+          <div class="home-section">
+            <div class="home-section-label">③ まぜる太さをえらぶ</div>
+            <div class="brush-row" id="homeBrushRow">
+              <button type="button" class="brush-btn" data-brush="36">細</button>
+              <button type="button" class="brush-btn active" data-brush="65">中</button>
+              <button type="button" class="brush-btn" data-brush="105">太</button>
+              <button type="button" class="brush-btn" data-brush="random">ランダム</button>
             </div>
-            <div class="hex-grid" id="homeHexGrid"></div>
-            <div class="hex-selected-preview" id="homeHexPreview"></div>
+          </div>
+
+          <!-- ④ 操作モード -->
+          <div class="home-section">
+            <div class="home-section-label">④ 操作モードをえらぶ</div>
+            <div class="mode-row" id="homeModeRow">
+              <button type="button" class="mode-btn active" data-mode="touch">👆 スライドタッチ</button>
+              <button type="button" class="mode-btn" data-mode="voice">🎤 声（発声）</button>
+            </div>
+          </div>
+
+          <!-- 声モード選択時のみ表示：波紋 / 5本ラインの切替 -->
+          <div class="voice-sub-box" id="voiceSubBox">
+            <div class="home-section-label">声の模様パターンをえらぶ</div>
+            <div class="voice-style-row" id="homeVoiceStyleRow">
+              <button type="button" class="voice-style-btn active" data-vstyle="ring">🌊 声紋リング</button>
+              <button type="button" class="voice-style-btn" data-vstyle="line">〰️ 声の5本ライン</button>
+            </div>
           </div>
         </div>
       </div>
