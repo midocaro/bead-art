@@ -449,12 +449,12 @@ html, body {
   border: 1px solid rgba(0, 0, 0, 0.15);
 }
 
-.brush-row, .mode-row, .voice-style-row {
+.brush-row, .mode-row, .voice-style-row, .gaze-style-row {
   display: flex;
   gap: 7px;
 }
 
-.brush-btn, .mode-btn, .voice-style-btn {
+.brush-btn, .mode-btn, .voice-style-btn, .gaze-style-btn {
   flex: 1;
   border: 2px solid #dfe4ee;
   background: rgba(245, 247, 251, 0.92);
@@ -467,7 +467,7 @@ html, body {
   transition: all 0.15s ease;
 }
 
-.mode-btn, .voice-style-btn {
+.mode-btn, .voice-style-btn, .gaze-style-btn {
   padding: 10px 6px;
   font-size: 0.86rem;
   display: flex;
@@ -476,7 +476,7 @@ html, body {
   gap: 5px;
 }
 
-.brush-btn.active, .mode-btn.active, .voice-style-btn.active {
+.brush-btn.active, .mode-btn.active, .voice-style-btn.active, .gaze-style-btn.active {
   border-color: #4f8cff;
   background: #edf4ff;
   color: #1d4ed8;
@@ -856,4 +856,10 @@ button.btn-close-hex { background: #d1d5db; color: #1f2430; padding: 5px 10px; f
   object-fit: cover;
   transform: scaleX(-1);
   display: block;
+}
+
+
+button.ctrl-btn.btn-gaze-style {
+  background: #14b8a6;
+  color: #ffffff;
 }
