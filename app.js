@@ -17,6 +17,7 @@ const btnHomeClearHex = document.getElementById('btnHomeClearHex');
 const sharedHexGrid = document.getElementById('sharedHexGrid');
 const homeHexPreview = document.getElementById('homeHexPreview');
 const voiceSubBox = document.getElementById('voiceSubBox');
+const gazeSubBox = document.getElementById('gazeSubBox');
 
 const bottomUi = document.getElementById('bottomUi');
 const controlsMenu = document.getElementById('controlsMenu');
@@ -43,9 +44,9 @@ const sensSlider = document.getElementById('sensSlider');
 // 設定パラメータ
 let brushMode = '65';          // '36' | '65' | '105' | 'random'
 let colorTheme = 'custom';
-let paletteTarget = 'bg';      // 'bg'（① キャンパスの色） | 'ink'（② 自分色インク）
-let inputMode = 'touch';       // 'touch' | 'voice'
-let voiceStyle = 'ring';       // 'ring'（ランダム波紋） | 'line'（声の5本ライン）
+let paletteTarget = 'bg';      // 'bg' | 'ink'
+let inputMode = 'touch';       // 'touch' | 'voice' | 'gaze'
+let voiceStyle = 'ring';       // 'ring' | 'line'
 let canvasBgColor = '#FFFFFF';
 let menuOpen = false;
 let isPlaying = false;
@@ -65,7 +66,7 @@ let voicePaused = false;
 let voiceThreshold = 8;
 let wasVoiceActive = false;
 
-// 声紋リング（波紋）用の状態（しきい値〜100で大きさに明確な幅を持たせる）
+// 声紋リング（波紋）用の状態
 let activeRings = [];
 let lastRingSpawnTime = 0;
 let lastRingColor = null;
@@ -118,9 +119,6 @@ function clearOverlay() {
   overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
 }
 
-/**
- * 声の5本ラインが「今どこを動いているか」をオーバーレイに描画
- */
 function drawLineIndicator(currentPoints, isLoud, intensity) {
   clearOverlay();
   if (!currentPoints || currentPoints.length === 0) return;
@@ -131,7 +129,6 @@ function drawLineIndicator(currentPoints, isLoud, intensity) {
 
   overlayCtx.save();
 
-  // 1. 現在位置を示す縦のスキャンガイドライン
   overlayCtx.strokeStyle = isLoud ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.28)';
   overlayCtx.lineWidth = isLoud ? 2.5 : 1.5;
   overlayCtx.setLineDash([6, 6]);
@@ -148,7 +145,6 @@ function drawLineIndicator(currentPoints, isLoud, intensity) {
   overlayCtx.stroke();
   overlayCtx.setLineDash([]);
 
-  // 2. 各ラインの直近の軌跡＋先端の光るマーカー
   for (let i = 0; i < currentPoints.length; i++) {
     const trail = lineState.trails[i];
     if (trail && trail.length > 1) {
@@ -237,7 +233,6 @@ function createHexPalette(containerEl, onToggleColor) {
   }
 }
 
-// ホーム画面の共通パレット：対象（① キャンバス色 / ② 自分色インク）を切り替え
 function setPaletteTarget(target) {
   paletteTarget = target;
   tabBgColor.classList.toggle('active', target === 'bg');
@@ -491,7 +486,7 @@ function syncImageBuffer() {
 }
 
 /**
- * マーブリング引き伸ばし関数（スライドタッチ・声の5本ライン共通）
+ * マーブリング引き伸ばし関数（スライドタッチ・声の5本ライン・視線入力 共通）
  */
 function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
   if (!pixels) return;
@@ -575,9 +570,6 @@ function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
   ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
 }
 
-/**
- * インクを落としたときと同じような、有機的でランダムなゆらぎの輪郭テーブルを生成
- */
 function createOrganicProfile(pointsCount = 16, variance = 0.24) {
   const raw = [];
   for (let i = 0; i < pointsCount; i++) {
@@ -609,9 +601,6 @@ function sampleOrganicProfile(profile, angle, rotationOffset) {
   return profile[i0] * (1 - mu) + profile[i1] * mu;
 }
 
-/**
- * 声紋リング（有機的なランダム形状の波紋）の1ステップをキャンバスへ適用
- */
 function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile, rotationOffset) {
   if (!pixels) return;
 
@@ -693,7 +682,6 @@ function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, profile,
   ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
 }
 
-// 前回とは違う色をパレットから選んで指定位置に1滴落とす（ringLevel: 0.0〜1.0 に応じて滴サイズも変化）
 function dropFreshCenterInk(cx, cy, ringLevel) {
   const palette = getUsablePalette();
   let candidates = palette.filter(c => c !== lastRingColor);
@@ -701,7 +689,6 @@ function dropFreshCenterInk(cx, cy, ringLevel) {
   const nextColor = candidates[Math.floor(Math.random() * candidates.length)];
   lastRingColor = nextColor;
 
-  // しきい値直後は小さく(1.2%)、80付近で約5.3%、100で6.7%の滴を落とす
   const r = Math.min(width, height) * (0.012 + ringLevel * 0.055);
   drawInkDrop(cx, cy, r, nextColor, 0.96);
   syncImageBuffer();
@@ -815,7 +802,6 @@ function voiceLoop() {
 
   const isLoud = volumeLevel >= voiceThreshold;
 
-  // 声の高さ（周波数重心：0.0=低い 〜 1.0=高い）
   let weightedSum = 0;
   let magSum = 0;
   const maxBin = Math.min(freqData.length, 160);
@@ -827,14 +813,11 @@ function voiceLoop() {
   const centroidBin = magSum > 0 ? weightedSum / magSum : 25;
   const pitchNorm = Math.max(0, Math.min(1, (centroidBin - 6) / 60));
 
-  // ライン用強度（従来の反応の良さを維持）
   const rawLineIntensity = isLoud
     ? Math.min(1, (volumeLevel - voiceThreshold) / Math.max(12, 80 - voiceThreshold))
     : 0;
   const lineIntensity = isLoud ? Math.pow(rawLineIntensity, 0.72) : 0;
 
-  // 波紋（声紋リング）用強度：しきい値〜100まで全域に幅広いサイズ差をつける
-  // （しきい値直後は小さく、80付近で従来の大きさ、100でさらにダイナミックに広がる）
   const rawRingNorm = isLoud
     ? Math.max(0, Math.min(1, (volumeLevel - voiceThreshold) / Math.max(10, 100 - voiceThreshold)))
     : 0;
@@ -848,9 +831,6 @@ function voiceLoop() {
     voiceStatusText.textContent = '待機中';
   }
 
-  // =========================================
-  // パターンA：🌊 声紋リング（しきい値〜100で模様の大きさに幅広いグラデーション）
-  // =========================================
   if (voiceStyle === 'ring') {
     clearOverlay();
     const now = performance.now();
@@ -861,14 +841,12 @@ function voiceLoop() {
       const rx = width * (0.15 + Math.random() * 0.70);
       const ry = height * (0.15 + Math.random() * 0.70);
 
-      // 音量に応じた大きさのインク滴を中心に落とす
       dropFreshCenterInk(rx, ry, ringLevel);
 
       const pointsCount = Math.round(12 + pitchNorm * 8);
       const variance = 0.14 + ringLevel * 0.14;
       const baseRot = Math.random() * Math.PI * 2;
 
-      // 音量に応じて到達半径・リング数・押し出し強さ・バンド幅・減衰すべてを段階的に変化
       const ringMaxR = minDim * (0.06 + ringLevel * 0.36);
       const ringCount = ringLevel < 0.25 ? 1 : (ringLevel < 0.60 ? 2 : 3);
       const ringGap = (12 + ringLevel * 26) * scale;
@@ -915,12 +893,7 @@ function voiceLoop() {
         activeRings.splice(i, 1);
       }
     }
-  }
-
-  // =========================================
-  // パターンB：〰️ 声の5本ライン（大きく反応＋現在位置インジケーター表示）
-  // =========================================
-  else if (voiceStyle === 'line') {
+  } else if (voiceStyle === 'line') {
     const scale = width / window.innerWidth;
     const speedX = (5.0 + lineIntensity * 6.0) * scale;
     lineState.x += speedX;
@@ -983,7 +956,7 @@ function voiceLoop() {
 }
 
 // =========================================
-// ポインターイベント（スライドタッチ）
+// ポインターイベント（タッチモード＆視線モード中のタッチ併用に対応）
 // =========================================
 function toCanvasCoord(clientX, clientY) {
   const rect = canvas.getBoundingClientRect();
@@ -994,13 +967,13 @@ function toCanvasCoord(clientX, clientY) {
 }
 
 function handlePointerDown(e) {
-  if (!isPlaying || inputMode !== 'touch') return;
+  if (!isPlaying || (inputMode !== 'touch' && inputMode !== 'gaze')) return;
   const p = toCanvasCoord(e.clientX, e.clientY);
   activePointers.set(e.pointerId, p);
 }
 
 function handlePointerMove(e) {
-  if (!isPlaying || inputMode !== 'touch' || !activePointers.has(e.pointerId)) return;
+  if (!isPlaying || (inputMode !== 'touch' && inputMode !== 'gaze') || !activePointers.has(e.pointerId)) return;
   const prev = activePointers.get(e.pointerId);
   const curr = toCanvasCoord(e.clientX, e.clientY);
 
@@ -1037,7 +1010,7 @@ btnQuickDrop.addEventListener('click', () => {
   addMoreDrops(getUsablePalette(), 14);
 });
 
-// メニュー開閉（閉じているときは３タップで開く、開いているときは１タップで閉じる）
+// メニュー開閉
 function setMenuOpen(open) {
   menuOpen = open;
   controlsMenu.classList.toggle('open', menuOpen);
@@ -1066,7 +1039,7 @@ btnToggleMenu.addEventListener('click', () => {
   }
 });
 
-// プレイ中：声のパターン切替（波紋 ⇔ 5本ライン）
+// プレイ中：声のパターン切替
 btnVoiceStyleToggle.addEventListener('click', () => {
   voiceStyle = voiceStyle === 'ring' ? 'line' : 'ring';
   activeRings = [];
@@ -1076,7 +1049,6 @@ btnVoiceStyleToggle.addEventListener('click', () => {
   showToast(voiceStyle === 'ring' ? '🌊 声紋リングに切り替えました' : '〰️ 声の5本ラインに切り替えました');
 });
 
-// 声モードの一時停止・感度調整
 btnVoicePause.addEventListener('click', () => {
   voicePaused = !voicePaused;
   updateVoicePauseUI();
@@ -1087,11 +1059,10 @@ sensSlider.addEventListener('input', (e) => {
   voiceThresholdMark.style.left = voiceThreshold + '%';
 });
 
-// ホーム画面：共通パレットのタブ切替（① キャンパスの色 ⇔ ② 自分色インク）
+// ホーム画面：共通パレットのタブ切替
 tabBgColor.addEventListener('click', () => setPaletteTarget('bg'));
 tabInkColor.addEventListener('click', () => setPaletteTarget('ink'));
 
-// 共通パレットの白・黒・クリアボタン
 btnSharedWhite.addEventListener('click', () => handleSharedColorClick('#FFFFFF'));
 btnSharedBlack.addEventListener('click', () => handleSharedColorClick('#000000'));
 
@@ -1126,13 +1097,14 @@ document.querySelectorAll('#homeBrushRow .brush-btn').forEach(btn => {
   });
 });
 
-// ④ 操作モード選択（スライドタッチ / 声）
+// ④ 操作モード選択（タッチ / 声 / 視線）
 document.querySelectorAll('#homeModeRow .mode-btn').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('#homeModeRow .mode-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     inputMode = btn.dataset.mode;
     voiceSubBox.classList.toggle('show', inputMode === 'voice');
+    gazeSubBox.classList.toggle('show', inputMode === 'gaze');
   });
 });
 
@@ -1148,13 +1120,27 @@ document.querySelectorAll('#homeVoiceStyleRow .voice-style-btn').forEach(btn => 
 document.getElementById('btnStart').addEventListener('click', async () => {
   isPlaying = true;
   if (inputMode === 'voice') {
+    if (window.GazeEngine) window.GazeEngine.stop();
     const ok = await startVoiceEngine();
+    if (!ok) {
+      isPlaying = false;
+      return;
+    }
+  } else if (inputMode === 'gaze') {
+    stopVoiceEngine();
+    if (!window.GazeEngine) {
+      showToast('視線エンジンの読み込み中です。少し待ってからもう一度押してください', true);
+      isPlaying = false;
+      return;
+    }
+    const ok = await window.GazeEngine.start();
     if (!ok) {
       isPlaying = false;
       return;
     }
   } else {
     stopVoiceEngine();
+    if (window.GazeEngine) window.GazeEngine.stop();
   }
 
   homeScreen.classList.add('hidden');
@@ -1166,6 +1152,7 @@ document.getElementById('btnStart').addEventListener('click', async () => {
 document.getElementById('btnHome').addEventListener('click', () => {
   isPlaying = false;
   stopVoiceEngine();
+  if (window.GazeEngine) window.GazeEngine.stop();
   setMenuOpen(false);
   hexPanel.classList.remove('show');
   bottomUi.style.display = 'none';
@@ -1180,7 +1167,6 @@ document.getElementById('btnDrop').addEventListener('click', () => {
   hexPanel.classList.add('show');
 });
 
-// プレイ中：パレット操作
 document.getElementById('btnCloseHex').addEventListener('click', () => {
   hexPanel.classList.remove('show');
 });
@@ -1216,6 +1202,19 @@ document.getElementById('btnSave').addEventListener('click', () => {
   link.click();
   showToast('画像を保存しました！');
 });
+
+// gaze.js との連携用ブリッジ
+window.MarbleApp = {
+  smearInk,
+  getCurrentBrushRadius,
+  getCanvasSize: () => ({ width, height }),
+  clearOverlay,
+  overlayCanvas,
+  overlayCtx,
+  showToast,
+  isPlaying: () => isPlaying && inputMode === 'gaze',
+  isPaletteOpen: () => hexPanel.classList.contains('show')
+};
 
 // 起動
 buildAllPalettes();

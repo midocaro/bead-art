@@ -1,0 +1,474 @@
+import { FilesetResolver, FaceLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs';
+
+const gazeVideo = document.getElementById('gazeVideo');
+const gazeHud = document.getElementById('gazeHud');
+const gazeDot = document.getElementById('gazeDot');
+const gazeStatusText = document.getElementById('gazeStatusText');
+const gazeFocusOverlay = document.getElementById('gazeFocusOverlay');
+const gazeFocusRing = document.getElementById('gazeFocusRing');
+const gazeFocusMsg = document.getElementById('gazeFocusMsg');
+
+const gazeMenuControls = document.getElementById('gazeMenuControls');
+const btnGazePause = document.getElementById('btnGazePause');
+const btnGazeRecalib = document.getElementById('btnGazeRecalib');
+const btnGazeMarkerToggle = document.getElementById('btnGazeMarkerToggle');
+const gazeSensSlider = document.getElementById('gazeSensSlider');
+
+let faceLandmarker = null;
+let modelLoadingPromise = null;
+let stream = null;
+let rafId = null;
+let lastVideoTime = -1;
+
+let active = false;
+let paused = false;
+let showMarker = true;
+let sensitivity = 1.15; // スライダー 60〜200 → 0.6〜2.0
+
+// 0.5秒自動正面合わせ（'idle' | 'waiting' | 'sampling' | 'done'）
+const AUTO_CALIB_DURATION_MS = 500;
+const FACE_LOST_RECALIB_MS = 800;
+let calibState = 'idle';
+let calibStartTime = 0;
+let calibSamplesX = [];
+let calibSamplesY = [];
+let baselineX = 0;
+let baselineY = 0;
+let faceLostSince = 0;
+
+// ゆっくり追従する「あいまいな筆」の状態
+let smoothedRawX = 0;
+let smoothedRawY = 0;
+let brushX = null;
+let brushY = null;
+
+// 効果音用AudioContext（安全に初期化）
+let cueAudioCtx = null;
+function playTone(freq, durationMs = 90, gainVal = 0.06) {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!cueAudioCtx) cueAudioCtx = new AudioContextClass();
+    if (cueAudioCtx.state === 'suspended') cueAudioCtx.resume();
+    const osc = cueAudioCtx.createOscillator();
+    const gain = cueAudioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(gainVal, cueAudioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, cueAudioCtx.currentTime + durationMs / 1000);
+    osc.connect(gain);
+    gain.connect(cueAudioCtx.destination);
+    osc.start();
+    osc.stop(cueAudioCtx.currentTime + durationMs / 1000);
+  } catch (e) {
+    // ブラウザの音声制限時は静かにスキップ
+  }
+}
+
+function clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+function trimmedMean(arr) {
+  if (!arr.length) return 0;
+  const sorted = [...arr].sort((a, b) => a - b);
+  if (sorted.length >= 5) {
+    const cut = Math.floor(sorted.length * 0.2);
+    const sliced = sorted.slice(cut, sorted.length - cut);
+    return sliced.reduce((s, v) => s + v, 0) / sliced.length;
+  }
+  return sorted.reduce((s, v) => s + v, 0) / sorted.length;
+}
+
+async function ensureModel() {
+  if (faceLandmarker) return faceLandmarker;
+  if (!modelLoadingPromise) {
+    modelLoadingPromise = (async () => {
+      const vision = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+      faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          delegate: 'GPU'
+        },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+        outputFaceBlendshapes: true,
+        minFaceDetectionConfidence: 0.35,
+        minFacePresenceConfidence: 0.35,
+        minTrackingConfidence: 0.35
+      });
+      return faceLandmarker;
+    })();
+  }
+  return modelLoadingPromise;
+}
+
+/**
+ * メガネ対応：顔向き（左右・上下）メイン ＋ 目の動き補助の2D生スコアを算出
+ * ワイドクランプ(±1.8)により、iPadの端にあるカメラで斜めから映っても飽和しない
+ */
+function computeRawGazeXY(landmarks, blendshapes) {
+  const lm = landmarks;
+  const bsMap = {};
+  if (blendshapes && blendshapes.categories) {
+    for (const c of blendshapes.categories) {
+      bsMap[c.categoryName] = c.score;
+    }
+  }
+
+  // --- 左右 (X)：負=左、正=右 ---
+  const leftCheekX = lm[234].x;
+  const rightCheekX = lm[454].x;
+  const faceWidth = Math.max(0.05, Math.abs(rightCheekX - leftCheekX));
+  const faceCenterX = (leftCheekX + rightCheekX) / 2;
+  const headYawScore = -((lm[1].x - faceCenterX) / faceWidth) * 2.8;
+
+  // 頭の傾き補助（首をかしげて選ぶ動きも自然に拾う）
+  const headTiltScore = -((lm[263].y - lm[33].y) / Math.max(0.04, Math.abs(lm[263].x - lm[33].x))) * 0.55;
+
+  // 目の左右補助（メガネ反射時は自動で重みを下げる）
+  const lookLeft = ((bsMap.eyeLookOutLeft || 0) + (bsMap.eyeLookInRight || 0)) / 2;
+  const lookRight = ((bsMap.eyeLookOutRight || 0) + (bsMap.eyeLookInLeft || 0)) / 2;
+  const eyeX = (lookRight - lookLeft) * 2.1;
+  const eyeWeightX = Math.abs(lookRight - lookLeft) < 0.08 ? 0.15 : 0.35;
+
+  const rawX = clamp(eyeX * eyeWeightX + headYawScore * 0.85 + headTiltScore * 0.22, -1.8, 1.8);
+
+  // --- 上下 (Y)：負=上、正=下 ---
+  const foreheadY = lm[10].y;
+  const chinY = lm[152].y;
+  const faceHeight = Math.max(0.06, Math.abs(chinY - foreheadY));
+  const faceCenterY = (foreheadY + chinY) / 2;
+  // 鼻先(1)の上下位置から顔のピッチを算出
+  const headPitchScore = ((lm[1].y - faceCenterY) / faceHeight) * 3.4;
+
+  // 目の上下補助
+  const lookUp = ((bsMap.eyeLookUpLeft || 0) + (bsMap.eyeLookUpRight || 0)) / 2;
+  const lookDown = ((bsMap.eyeLookDownLeft || 0) + (bsMap.eyeLookDownRight || 0)) / 2;
+  const eyeY = (lookDown - lookUp) * 1.9;
+  const eyeWeightY = Math.abs(lookDown - lookUp) < 0.08 ? 0.15 : 0.30;
+
+  const rawY = clamp(eyeY * eyeWeightY + headPitchScore * 0.88, -1.8, 1.8);
+
+  return { rawX, rawY };
+}
+
+function resetCalibration() {
+  calibState = 'waiting';
+  calibStartTime = 0;
+  calibSamplesX = [];
+  calibSamplesY = [];
+  faceLostSince = 0;
+  smoothedRawX = 0;
+  smoothedRawY = 0;
+
+  const app = window.MarbleApp;
+  if (app) {
+    const { width, height } = app.getCanvasSize();
+    brushX = width * 0.5;
+    brushY = height * 0.5;
+    app.clearOverlay();
+  }
+
+  gazeFocusOverlay.classList.add('show');
+  gazeFocusMsg.textContent = 'ここを見てね';
+  gazeFocusRing.style.background = 'conic-gradient(#4f8cff 0deg, rgba(255, 255, 255, 0.28) 0deg)';
+  gazeDot.className = 'gaze-dot calibrating';
+  gazeStatusText.textContent = '顔を探しています…';
+}
+
+function updatePauseUI() {
+  btnGazePause.textContent = paused ? '再開' : '一時停止';
+  btnGazePause.classList.toggle('paused', paused);
+  if (paused) {
+    gazeDot.className = 'gaze-dot paused';
+    gazeStatusText.textContent = '停止中';
+    if (window.MarbleApp) window.MarbleApp.clearOverlay();
+  }
+}
+
+function updateMarkerUI() {
+  btnGazeMarkerToggle.textContent = showMarker ? 'マーカー: ON' : 'マーカー: OFF';
+  btnGazeMarkerToggle.classList.toggle('off', !showMarker);
+  if (!showMarker && window.MarbleApp) {
+    window.MarbleApp.clearOverlay();
+  }
+}
+
+function drawGazeMarker(cx, cy) {
+  const app = window.MarbleApp;
+  if (!app) return;
+  app.clearOverlay();
+  if (!showMarker) return;
+
+  const { width, height } = app.getCanvasSize();
+  if (width <= 0 || height <= 0) return;
+
+  const sx = (cx / width) * app.overlayCanvas.width;
+  const sy = (cy / height) * app.overlayCanvas.height;
+  const ctx = app.overlayCtx;
+
+  ctx.save();
+  // ふんわりした半透明の輪
+  ctx.beginPath();
+  ctx.arc(sx, sy, 22, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(79, 140, 255, 0.22)';
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+  ctx.stroke();
+
+  // 中心の小さなドット（黒枠＋白丸でどの背景でも見やすい）
+  ctx.beginPath();
+  ctx.arc(sx, sy, 6, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#111827';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function gazeLoop() {
+  const app = window.MarbleApp;
+  if (!active || !app || !app.isPlaying()) return;
+
+  if (paused || app.isPaletteOpen()) {
+    gazeFocusOverlay.classList.remove('show');
+    if (paused) {
+      gazeDot.className = 'gaze-dot paused';
+      gazeStatusText.textContent = '停止中';
+    } else {
+      gazeDot.className = 'gaze-dot';
+      gazeStatusText.textContent = '色えらび中';
+    }
+    app.clearOverlay();
+    rafId = requestAnimationFrame(gazeLoop);
+    return;
+  }
+
+  const now = performance.now();
+
+  if (faceLandmarker && gazeVideo.readyState >= 2 && gazeVideo.currentTime !== lastVideoTime) {
+    lastVideoTime = gazeVideo.currentTime;
+    const result = faceLandmarker.detectForVideo(gazeVideo, now);
+
+    if (result && result.faceLandmarks && result.faceLandmarks.length > 0) {
+      faceLostSince = 0;
+      const lm = result.faceLandmarks[0];
+      const bs = (result.faceBlendshapes && result.faceBlendshapes[0]) || null;
+      const { rawX, rawY } = computeRawGazeXY(lm, bs);
+
+      if (calibState === 'waiting') {
+        calibState = 'sampling';
+        calibStartTime = now;
+        calibSamplesX = [rawX];
+        calibSamplesY = [rawY];
+        gazeFocusOverlay.classList.add('show');
+        gazeFocusMsg.textContent = 'そのまま まっすぐ！';
+        gazeDot.className = 'gaze-dot calibrating';
+        gazeStatusText.textContent = '正面合わせ中…';
+        playTone(520, 80, 0.05);
+      } else if (calibState === 'sampling') {
+        calibSamplesX.push(rawX);
+        calibSamplesY.push(rawY);
+        const elapsed = now - calibStartTime;
+        const progress = clamp(elapsed / AUTO_CALIB_DURATION_MS, 0, 1);
+        const deg = Math.round(progress * 360);
+        gazeFocusRing.style.background = `conic-gradient(#4f8cff ${deg}deg, rgba(255, 255, 255, 0.28) ${deg}deg)`;
+
+        if (elapsed >= AUTO_CALIB_DURATION_MS && calibSamplesX.length >= 3) {
+          baselineX = trimmedMean(calibSamplesX);
+          baselineY = trimmedMean(calibSamplesY);
+          smoothedRawX = 0;
+          smoothedRawY = 0;
+          calibState = 'done';
+          gazeFocusOverlay.classList.remove('show');
+          gazeDot.className = 'gaze-dot active';
+          gazeStatusText.textContent = '視線反応中';
+          playTone(780, 130, 0.06);
+
+          const { width, height } = app.getCanvasSize();
+          brushX = width * 0.5;
+          brushY = height * 0.5;
+        }
+      } else if (calibState === 'done') {
+        gazeDot.className = 'gaze-dot active';
+        gazeStatusText.textContent = '視線反応中';
+
+        // 基準（正面）からの相対オフセット
+        const relX = clamp(rawX - baselineX, -1.2, 1.2);
+        const relY = clamp(rawY - baselineY, -1.2, 1.2);
+
+        // 一次スムージング（細かいブレを吸収）
+        smoothedRawX = smoothedRawX * 0.72 + relX * 0.28;
+        smoothedRawY = smoothedRawY * 0.72 + relY * 0.28;
+
+        // 四隅まで届きやすくする非線形マッピング（少しの動きで端まで伸びる）
+        const rangeX = 0.42 / sensitivity;
+        const rangeY = 0.36 / sensitivity;
+        const normX = clamp(smoothedRawX / rangeX, -1, 1);
+        const normY = clamp(smoothedRawY / rangeY, -1, 1);
+
+        // 端に向かって気持ちよく届くパワー曲線
+        const easedX = Math.sign(normX) * Math.pow(Math.abs(normX), 0.82);
+        const easedY = Math.sign(normY) * Math.pow(Math.abs(normY), 0.82);
+
+        const { width, height } = app.getCanvasSize();
+        const targetX = clamp((0.5 + easedX * 0.48) * width, 8, width - 8);
+        const targetY = clamp((0.5 + easedY * 0.48) * height, 8, height - 8);
+
+        if (brushX === null || brushY === null) {
+          brushX = targetX;
+          brushY = targetY;
+        }
+
+        const dx = targetX - brushX;
+        const dy = targetY - brushY;
+        const dist = Math.hypot(dx, dy);
+
+        // ゆっくり追いかけてくる「あいまいな筆」（小さな揺れはデッドゾーンで無視）
+        const deadZone = Math.min(width, height) * 0.015;
+        if (dist > deadZone) {
+          const prevX = brushX;
+          const prevY = brushY;
+          // 強い慣性(0.065)でカクカクさせず、ゆっくりヌルッと移動
+          const followFactor = 0.065;
+          brushX += dx * followFactor;
+          brushY += dy * followFactor;
+
+          const moveDist = Math.hypot(brushX - prevX, brushY - prevY);
+          if (moveDist >= 0.6) {
+            const radius = app.getCurrentBrushRadius();
+            const scale = width / window.innerWidth;
+            const stepSize = Math.max(4, radius * scale * 0.25);
+            const steps = Math.max(1, Math.min(10, Math.ceil(moveDist / stepSize)));
+
+            for (let s = 1; s <= steps; s++) {
+              const t0 = (s - 1) / steps;
+              const t1 = s / steps;
+              const x0 = prevX + (brushX - prevX) * t0;
+              const y0 = prevY + (brushY - prevY) * t0;
+              const x1 = prevX + (brushX - prevX) * t1;
+              const y1 = prevY + (brushY - prevY) * t1;
+              app.smearInk(x0, y0, x1, y1, radius, 0.86);
+            }
+          }
+        }
+
+        drawGazeMarker(brushX, brushY);
+      }
+    } else {
+      // 顔がフレームから外れた場合
+      if (calibState === 'sampling') {
+        resetCalibration();
+      } else if (calibState === 'done') {
+        if (!faceLostSince) faceLostSince = now;
+        gazeDot.className = 'gaze-dot';
+        gazeStatusText.textContent = '顔が外れました';
+        if (now - faceLostSince >= FACE_LOST_RECALIB_MS) {
+          resetCalibration();
+        }
+      }
+    }
+  }
+
+  rafId = requestAnimationFrame(gazeLoop);
+}
+
+async function start() {
+  const app = window.MarbleApp;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (app) app.showToast('このブラウザはカメラ入力に対応していません', true);
+      return false;
+    }
+
+    gazeHud.classList.add('show');
+    gazeDot.className = 'gaze-dot calibrating';
+    gazeStatusText.textContent = 'カメラ準備中…';
+
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } },
+      audio: false
+    });
+    gazeVideo.srcObject = stream;
+    await gazeVideo.play();
+
+    gazeStatusText.textContent = '視線AI読込中…';
+    await ensureModel();
+
+    active = true;
+    paused = false;
+    lastVideoTime = -1;
+    updatePauseUI();
+    updateMarkerUI();
+    gazeMenuControls.classList.add('show');
+
+    resetCalibration();
+    gazeLoop();
+    return true;
+  } catch (err) {
+    console.error(err);
+    stop();
+    if (app) app.showToast('カメラの使用が許可されませんでした', true);
+    return false;
+  }
+}
+
+function stop() {
+  active = false;
+  paused = false;
+  calibState = 'idle';
+  if (rafId) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  if (stream) {
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  gazeVideo.srcObject = null;
+  gazeHud.classList.remove('show');
+  gazeFocusOverlay.classList.remove('show');
+  gazeMenuControls.classList.remove('show');
+  if (window.MarbleApp) window.MarbleApp.clearOverlay();
+}
+
+// 画面の向きが変わったら自動で正面合わせをやり直す
+window.addEventListener('orientationchange', () => {
+  if (active) {
+    setTimeout(() => {
+      if (active) resetCalibration();
+    }, 300);
+  }
+});
+
+// 3タップメニュー内の視線コントロール
+btnGazePause.addEventListener('click', () => {
+  paused = !paused;
+  updatePauseUI();
+});
+
+btnGazeRecalib.addEventListener('click', () => {
+  if (!active) return;
+  paused = false;
+  updatePauseUI();
+  resetCalibration();
+});
+
+btnGazeMarkerToggle.addEventListener('click', () => {
+  showMarker = !showMarker;
+  updateMarkerUI();
+});
+
+gazeSensSlider.addEventListener('input', (e) => {
+  sensitivity = Number(e.target.value) / 100;
+});
+
+window.GazeEngine = {
+  start,
+  stop,
+  resetCalibration
+};

@@ -57,8 +57,8 @@ html, body {
   backdrop-filter: blur(8px);
 }
 
-/* 声モード用：右上ミニ音量メーター */
-.voice-hud {
+/* 声モード用・視線モード用：右上ミニHUD */
+.voice-hud, .gaze-hud {
   position: fixed;
   top: 12px;
   right: 16px;
@@ -66,7 +66,7 @@ html, body {
   display: none;
   align-items: center;
   gap: 8px;
-  background: rgba(20, 23, 32, 0.76);
+  background: rgba(20, 23, 32, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.24);
   padding: 6px 12px;
   border-radius: 999px;
@@ -74,26 +74,31 @@ html, body {
   pointer-events: none;
 }
 
-.voice-hud.show {
+.voice-hud.show, .gaze-hud.show {
   display: flex;
 }
 
-.voice-dot {
+.voice-dot, .gaze-dot {
   width: 10px;
   height: 10px;
   border-radius: 50%;
   background: #9ca3af;
-  transition: background 0.1s ease, transform 0.1s ease;
+  transition: background 0.12s ease, transform 0.12s ease;
 }
 
-.voice-dot.active {
+.voice-dot.active, .gaze-dot.active {
   background: #2ecc71;
   transform: scale(1.25);
   box-shadow: 0 0 8px #2ecc71;
 }
 
-.voice-dot.paused {
+.voice-dot.paused, .gaze-dot.paused {
   background: #f59e0b;
+}
+
+.gaze-dot.calibrating {
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
 }
 
 .voice-meter-track {
@@ -122,12 +127,71 @@ html, body {
   box-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
 }
 
-.voice-status-text {
-  font-size: 0.75rem;
+.voice-status-text, .gaze-status-text {
+  font-size: 0.76rem;
   font-weight: 700;
   color: #f3f4f6;
-  min-width: 44px;
-  text-align: right;
+  white-space: nowrap;
+}
+
+/* 視線モード：0.5秒自動正面合わせの中央フォーカスアニメーション */
+.gaze-focus-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+
+.gaze-focus-overlay.show {
+  display: flex;
+}
+
+.gaze-focus-ring {
+  width: 170px;
+  height: 170px;
+  border-radius: 50%;
+  padding: 10px;
+  background: conic-gradient(#4f8cff 0deg, rgba(255, 255, 255, 0.28) 0deg);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35), 0 0 0 8px rgba(79, 140, 255, 0.18);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  animation: gazePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes gazePulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.gaze-focus-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: rgba(20, 23, 32, 0.88);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  padding: 10px;
+}
+
+.gaze-focus-icon {
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
+.gaze-focus-msg {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.03em;
 }
 
 /* ホーム画面（iPad横画面ベース・共通パレット1つ構成） */
@@ -167,7 +231,6 @@ html, body {
   gap: 14px;
 }
 
-/* ホーム上部：タイトル＋スタートボタン */
 .home-top-bar {
   display: flex;
   align-items: center;
@@ -214,7 +277,6 @@ html, body {
   transform: scale(0.96);
 }
 
-/* 横画面用 2カラム本体 */
 .home-columns {
   display: grid;
   grid-template-columns: 1fr 1.05fr;
@@ -228,7 +290,6 @@ html, body {
   gap: 12px;
 }
 
-/* 左カラム：① / ② 切替タブ */
 .palette-target-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -270,7 +331,6 @@ html, body {
   flex-shrink: 0;
 }
 
-/* 共通パレットボックス */
 .shared-palette-box {
   display: flex;
   flex-direction: column;
@@ -423,22 +483,28 @@ html, body {
   box-shadow: 0 3px 10px rgba(79, 140, 255, 0.22);
 }
 
-.voice-sub-box {
+.voice-sub-box, .gaze-sub-box {
   display: none;
   flex-direction: column;
   gap: 6px;
-  padding: 9px 10px;
-  background: rgba(237, 244, 255, 0.88);
+  padding: 9px 11px;
+  background: rgba(237, 244, 255, 0.9);
   border: 1px solid rgba(79, 140, 255, 0.28);
   border-radius: 14px;
   text-align: left;
 }
 
-.voice-sub-box.show {
+.voice-sub-box.show, .gaze-sub-box.show {
   display: flex;
 }
 
-/* 下部コントロールエリア（常時ボタン＋３タップでメニュー） */
+.gaze-sub-note {
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: #2c3e50;
+}
+
+/* 下部コントロールエリア */
 .bottom-ui {
   position: fixed;
   bottom: 12px;
@@ -460,7 +526,6 @@ html, body {
   flex-wrap: wrap;
 }
 
-/* メニューバー外の「インクを足す」ボタン（偶然タッチOK） */
 .quick-drop-btn {
   border: 2px solid rgba(255, 255, 255, 0.45);
   background: linear-gradient(135deg, #a55eea, #7b2cbf);
@@ -523,7 +588,7 @@ html, body {
   display: flex;
 }
 
-.voice-menu-controls {
+.voice-menu-controls, .gaze-menu-controls {
   display: none;
   flex-wrap: wrap;
   justify-content: center;
@@ -534,7 +599,7 @@ html, body {
   border-radius: 12px;
 }
 
-.voice-menu-controls.show {
+.voice-menu-controls.show, .gaze-menu-controls.show {
   display: flex;
 }
 
@@ -568,6 +633,9 @@ button.ctrl-btn:active {
 }
 
 button.btn-style-toggle { background: #0ea5e9; }
+button.btn-recalib { background: #0ea5e9; }
+button.btn-marker { background: #6366f1; }
+button.btn-marker.off { background: #6b7280; }
 button.btn-pause { background: #f59e0b; }
 button.btn-pause.paused { background: #10b981; }
 button.btn-drop { background: #a55eea; }
@@ -577,7 +645,7 @@ button.btn-apply { background: #a55eea; padding: 7px 14px; }
 button.btn-clear { background: #6b7280; padding: 4px 10px; font-size: 0.72rem; }
 button.btn-close-hex { background: #d1d5db; color: #1f2430; padding: 5px 10px; font-size: 0.76rem; }
 
-/* 六角形カラーパレット共通スタイル */
+/* 六角形カラーパレット */
 .hex-panel {
   display: none;
   flex-direction: column;
@@ -625,7 +693,6 @@ button.btn-close-hex { background: #d1d5db; color: #1f2430; padding: 5px 10px; f
   margin-top: 0;
 }
 
-/* パレットが1つになったのでタップしやすいサイズに */
 .hex-cell {
   width: 24px;
   height: 27px;
@@ -706,7 +773,6 @@ button.btn-close-hex { background: #d1d5db; color: #1f2430; padding: 5px 10px; f
   transform: translateX(-50%) translateY(0);
 }
 
-/* 縦画面・スマホ幅では自動で1カラムに折り返す */
 @media (max-width: 760px) {
   .home-card {
     max-width: 540px;
