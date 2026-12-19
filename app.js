@@ -1,5 +1,8 @@
 const canvas = document.getElementById('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const overlayCanvas = document.getElementById('overlayCanvas');
+const overlayCtx = overlayCanvas.getContext('2d');
+
 const toast = document.getElementById('toast');
 const homeScreen = document.getElementById('homeScreen');
 const homeHexWrap = document.getElementById('homeHexWrap');
@@ -62,12 +65,14 @@ let activeRings = [];
 let lastRingSpawnTime = 0;
 let lastRingColor = null;
 
-// 声の5本ライン（波線）用の状態（常に5本が並走・無音は横一直線・音で波打つ）
+// 声の5本ライン（波線）用の状態（常に5本が並走・無音は横一直線・音で大きく波打つ）
 const LINE_COUNT = 5;
+const TRAIL_MAX_LEN = 22;
 let lineState = {
   x: 0,
   phase: 0,
-  prevPoints: null // [{ x, y }, ...] x 5
+  prevPoints: null, // [{ x, y }, ...] x 5
+  trails: Array.from({ length: LINE_COUNT }, () => [])
 };
 
 const PALETTES = {
@@ -101,6 +106,97 @@ function getCurrentBrushRadius() {
     return 26 + Math.random() * 89;
   }
   return Number(brushMode);
+}
+
+function clearOverlay() {
+  if (!overlayCtx) return;
+  overlayCtx.clearRect(0, 0, overlayCanvas.width, overlayCanvas.height);
+}
+
+/**
+ * 声の5本ラインが「今どこを動いているか」をオーバーレイに描画
+ * （本体キャンバスとは別レイヤーなので保存画像には写り込みません）
+ */
+function drawLineIndicator(currentPoints, isLoud, intensity) {
+  clearOverlay();
+  if (!currentPoints || currentPoints.length === 0) return;
+
+  const scaleX = overlayCanvas.width / width;
+  const scaleY = overlayCanvas.height / height;
+  const curScreenX = currentPoints[0].x * scaleX;
+
+  overlayCtx.save();
+
+  // 1. 現在位置を示す縦のスキャンガイドライン
+  overlayCtx.strokeStyle = isLoud ? 'rgba(255, 255, 255, 0.55)' : 'rgba(255, 255, 255, 0.28)';
+  overlayCtx.lineWidth = isLoud ? 2.5 : 1.5;
+  overlayCtx.setLineDash([6, 6]);
+  overlayCtx.beginPath();
+  overlayCtx.moveTo(curScreenX, 0);
+  overlayCtx.lineTo(curScreenX, overlayCanvas.height);
+  overlayCtx.stroke();
+
+  // 背景が白いときも見えるように黒の点線を少し重ねる
+  overlayCtx.strokeStyle = isLoud ? 'rgba(0, 0, 0, 0.35)' : 'rgba(0, 0, 0, 0.18)';
+  overlayCtx.lineDashOffset = 6;
+  overlayCtx.beginPath();
+  overlayCtx.moveTo(curScreenX, 0);
+  overlayCtx.lineTo(curScreenX, overlayCanvas.height);
+  overlayCtx.stroke();
+  overlayCtx.setLineDash([]);
+
+  // 2. 各ラインの直近の軌跡（しっぽ）＋ 先端の光るマーカー
+  for (let i = 0; i < currentPoints.length; i++) {
+    const trail = lineState.trails[i];
+    if (trail && trail.length > 1) {
+      overlayCtx.beginPath();
+      for (let t = 0; t < trail.length; t++) {
+        const tx = trail[t].x * scaleX;
+        const ty = trail[t].y * scaleY;
+        if (t === 0) overlayCtx.moveTo(tx, ty);
+        else overlayCtx.lineTo(tx, ty);
+      }
+      // 外側（黒の縁取り）
+      overlayCtx.strokeStyle = isLoud ? 'rgba(0, 0, 0, 0.45)' : 'rgba(0, 0, 0, 0.25)';
+      overlayCtx.lineWidth = isLoud ? 6 : 3.5;
+      overlayCtx.lineCap = 'round';
+      overlayCtx.lineJoin = 'round';
+      overlayCtx.stroke();
+
+      // 内側（白〜シアン）
+      overlayCtx.strokeStyle = isLoud ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 255, 255, 0.65)';
+      overlayCtx.lineWidth = isLoud ? 3 : 1.8;
+      overlayCtx.stroke();
+    }
+
+    const px = currentPoints[i].x * scaleX;
+    const py = currentPoints[i].y * scaleY;
+    const dotR = isLoud ? (9 + intensity * 7) : 6.5;
+
+    // 外側の発光リング（反応中は大きく光る）
+    if (isLoud) {
+      overlayCtx.beginPath();
+      overlayCtx.arc(px, py, dotR + 6 + intensity * 6, 0, Math.PI * 2);
+      overlayCtx.fillStyle = 'rgba(79, 140, 255, 0.30)';
+      overlayCtx.fill();
+    }
+
+    // どんな背景色でもハッキリ見える「黒枠＋白丸＋中心カラー」マーカー
+    overlayCtx.beginPath();
+    overlayCtx.arc(px, py, dotR, 0, Math.PI * 2);
+    overlayCtx.fillStyle = isLoud ? '#FFFFFF' : 'rgba(255, 255, 255, 0.9)';
+    overlayCtx.fill();
+    overlayCtx.lineWidth = 2.5;
+    overlayCtx.strokeStyle = '#111827';
+    overlayCtx.stroke();
+
+    overlayCtx.beginPath();
+    overlayCtx.arc(px, py, dotR * 0.45, 0, Math.PI * 2);
+    overlayCtx.fillStyle = isLoud ? '#FF3E6C' : '#4F8CFF';
+    overlayCtx.fill();
+  }
+
+  overlayCtx.restore();
 }
 
 function createHexPalette(containerEl, onToggleColor) {
@@ -246,6 +342,11 @@ function resize() {
   canvas.style.width = window.innerWidth + 'px';
   canvas.style.height = window.innerHeight + 'px';
 
+  // オーバーレイはディスプレイ解像度に合わせてくっきり描画
+  overlayCanvas.width = window.innerWidth;
+  overlayCanvas.height = window.innerHeight;
+  clearOverlay();
+
   resetLineState();
   splatterCanvas();
 }
@@ -254,6 +355,7 @@ function resetLineState() {
   lineState.x = 0;
   lineState.phase = 0;
   lineState.prevPoints = null;
+  lineState.trails = Array.from({ length: LINE_COUNT }, () => []);
 }
 
 function splatterCanvas() {
@@ -388,7 +490,7 @@ function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
 
       if (distSq < rSq) {
         const dist = Math.sqrt(distSq);
-        const falloff = Math.pow(1 - dist / r, 1.5);
+        const falloff = Math.pow(1 - dist / r, 1.4);
         const pull = falloff * strength;
 
         let sx = x - dx * pull;
@@ -419,7 +521,7 @@ function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
         const outIdx = (y * width + x) * 4;
         const src = tempPixels;
 
-        const mix = 0.9;
+        const mix = 0.92;
         const nr = src[iTL] * wTL + src[iTR] * wTR + src[iBL] * wBL + src[iBR] * wBR;
         const ng = src[iTL + 1] * wTL + src[iTR + 1] * wTR + src[iBL + 1] * wBL + src[iBR + 1] * wBR;
         const nb = src[iTL + 2] * wTL + src[iTR + 2] * wTR + src[iBL + 2] * wBL + src[iBR + 2] * wBR;
@@ -565,6 +667,7 @@ async function startVoiceEngine() {
     lastRingSpawnTime = 0;
     lastRingColor = null;
     resetLineState();
+    clearOverlay();
 
     updateVoicePauseUI();
     updateVoiceStyleUI();
@@ -594,6 +697,7 @@ function stopVoiceEngine() {
   }
   analyser = null;
   activeRings = [];
+  clearOverlay();
   voiceHud.classList.remove('show');
   voiceMenuControls.classList.remove('show');
 }
@@ -650,9 +754,11 @@ function voiceLoop() {
   }
   const centroidBin = magSum > 0 ? weightedSum / magSum : 25;
   const pitchNorm = Math.max(0, Math.min(1, (centroidBin - 6) / 60));
-  const intensity = isLoud
-    ? Math.min(1, (volumeLevel - voiceThreshold) / Math.max(12, 85 - voiceThreshold))
+  const rawIntensity = isLoud
+    ? Math.min(1, (volumeLevel - voiceThreshold) / Math.max(12, 80 - voiceThreshold))
     : 0;
+  // 中くらいの声でもダイナミックに反応しやすいカーブ
+  const intensity = isLoud ? Math.pow(rawIntensity, 0.72) : 0;
 
   if (isLoud) {
     voiceDot.classList.add('active');
@@ -666,6 +772,7 @@ function voiceLoop() {
   // パターンA：🌊 声紋リング（ランダムな位置で発生）
   // =========================================
   if (voiceStyle === 'ring') {
+    clearOverlay();
     const now = performance.now();
     const maxScreenR = Math.hypot(width, height) * 0.48;
     const scale = width / window.innerWidth;
@@ -724,35 +831,47 @@ function voiceLoop() {
   }
 
   // =========================================
-  // パターンB：〰️ 声の5本ライン（常に5本が並走・無音は横一直線・音で波打つ）
+  // パターンB：〰️ 声の5本ライン（大きく反応＋現在位置インジケーター表示）
   // =========================================
   else if (voiceStyle === 'line') {
     const scale = width / window.innerWidth;
-    const speedX = (5.0 + intensity * 4.5) * scale;
+    const speedX = (5.0 + intensity * 6.0) * scale;
     lineState.x += speedX;
 
-    const waveAmp = isLoud ? (14 + intensity * (height * 0.11)) : 0;
-    const waveFreq = isLoud ? (0.18 + pitchNorm * 0.68) : 0;
+    // 発声時は画面高さの最大28%まで大きくダイナミックに波打つ
+    const waveAmp = isLoud ? (height * (0.065 + intensity * 0.215)) : 0;
+    const waveFreq = isLoud ? (0.24 + pitchNorm * 0.78) : 0;
     lineState.phase += waveFreq;
 
     const currentPoints = [];
     for (let i = 0; i < LINE_COUNT; i++) {
       const baseY = ((i + 0.5) / LINE_COUNT) * height;
-      const offsetY = Math.sin(lineState.phase + i * 0.55) * waveAmp;
+      const offsetY = Math.sin(lineState.phase + i * 0.65) * waveAmp;
       const cy = Math.max(6, Math.min(height - 6, baseY + offsetY));
-      currentPoints.push({ x: lineState.x, y: cy });
+      const pt = { x: lineState.x, y: cy };
+      currentPoints.push(pt);
+
+      // オーバーレイ用の短い軌跡を更新
+      lineState.trails[i].push(pt);
+      if (lineState.trails[i].length > TRAIL_MAX_LEN) {
+        lineState.trails[i].shift();
+      }
     }
 
     if (lineState.prevPoints) {
       const baseRadius = getCurrentBrushRadius();
-      const radius = isLoud ? Math.max(24, baseRadius * 0.68) : Math.max(18, baseRadius * 0.45);
+      // 発声時はブラシも太く・引き伸ばしも強くして大きく混ぜる
+      const radius = isLoud
+        ? Math.max(36, baseRadius * (0.9 + intensity * 0.65))
+        : Math.max(20, baseRadius * 0.45);
+      const strength = isLoud ? 0.96 : 0.70;
 
       for (let i = 0; i < LINE_COUNT; i++) {
         const p0 = lineState.prevPoints[i];
         const p1 = currentPoints[i];
         const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
-        const stepSize = Math.max(4, radius * scale * 0.3);
-        const steps = Math.max(1, Math.ceil(dist / stepSize));
+        const stepSize = Math.max(5, radius * scale * 0.28);
+        const steps = Math.max(1, Math.min(18, Math.ceil(dist / stepSize)));
 
         for (let s = 1; s <= steps; s++) {
           const t0 = (s - 1) / steps;
@@ -761,10 +880,13 @@ function voiceLoop() {
           const y0 = p0.y + (p1.y - p0.y) * t0;
           const x1 = p0.x + (p1.x - p0.x) * t1;
           const y1 = p0.y + (p1.y - p0.y) * t1;
-          smearInk(x0, y0, x1, y1, radius, isLoud ? 0.90 : 0.72);
+          smearInk(x0, y0, x1, y1, radius, strength);
         }
       }
     }
+
+    // 今どこを動いているかをオーバーレイに描画
+    drawLineIndicator(currentPoints, isLoud, intensity);
 
     lineState.prevPoints = currentPoints;
 
@@ -866,6 +988,7 @@ btnVoiceStyleToggle.addEventListener('click', () => {
   voiceStyle = voiceStyle === 'ring' ? 'line' : 'ring';
   activeRings = [];
   resetLineState();
+  clearOverlay();
   updateVoiceStyleUI();
   showToast(voiceStyle === 'ring' ? '🌊 声紋リングに切り替えました' : '〰️ 声の5本ラインに切り替えました');
 });
