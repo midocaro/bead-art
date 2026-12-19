@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ビーズアート・タッチ v1.0</title>
+  <title>ビーズアート・タッチ v1.1</title>
   <style>
     * {
       box-sizing: border-box;
@@ -38,24 +38,25 @@
       left: 16px;
       z-index: 20;
       pointer-events: none;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
     }
 
     .app-title {
       font-size: 1.05rem;
       font-weight: 700;
       letter-spacing: 0.04em;
-      background: rgba(17, 19, 26, 0.65);
+      background: rgba(17, 19, 26, 0.72);
+      color: #ffffff;
       padding: 6px 14px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       backdrop-filter: blur(6px);
     }
 
     /* 下部コントロールパネル */
     .controls {
       position: fixed;
-      bottom: 16px;
+      bottom: 14px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 20;
@@ -63,37 +64,37 @@
       flex-wrap: wrap;
       justify-content: center;
       align-items: center;
-      gap: 8px;
+      gap: 6px 8px;
       padding: 8px 12px;
-      max-width: calc(100% - 24px);
-      background: rgba(20, 23, 32, 0.82);
+      max-width: calc(100% - 20px);
+      background: rgba(20, 23, 32, 0.85);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 18px;
       backdrop-filter: blur(10px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     }
 
     .ctrl-group {
       display: flex;
       align-items: center;
       gap: 4px;
-      background: rgba(255, 255, 255, 0.07);
+      background: rgba(255, 255, 255, 0.08);
       padding: 4px 6px;
       border-radius: 12px;
     }
 
     .ctrl-label {
       font-size: 0.72rem;
-      color: #c5cbe0;
-      margin: 0 4px;
+      color: #d0d6e8;
+      margin: 0 3px;
       white-space: nowrap;
     }
 
     button {
       border: none;
       border-radius: 9px;
-      padding: 7px 12px;
-      font-size: 0.82rem;
+      padding: 6px 10px;
+      font-size: 0.8rem;
       font-weight: 600;
       color: #f0f3ff;
       background: rgba(255, 255, 255, 0.12);
@@ -110,6 +111,21 @@
       background: #4f8cff;
       color: #ffffff;
       box-shadow: 0 2px 8px rgba(79, 140, 255, 0.45);
+    }
+
+    /* 背景色スウォッチボタン */
+    button.bg-swatch {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+    }
+
+    button.bg-swatch.active {
+      border-color: #4f8cff;
+      box-shadow: 0 0 0 2px #4f8cff;
+      background: transparent;
     }
 
     button.btn-reset {
@@ -136,7 +152,7 @@
       top: 56px;
       left: 50%;
       transform: translateX(-50%) translateY(-10px);
-      background: rgba(46, 204, 113, 0.92);
+      background: rgba(46, 204, 113, 0.94);
       color: #fff;
       padding: 8px 18px;
       border-radius: 999px;
@@ -153,19 +169,23 @@
       transform: translateX(-50%) translateY(0);
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 680px) {
       .app-title {
-        font-size: 0.9rem;
+        font-size: 0.88rem;
         padding: 5px 12px;
       }
       .controls {
-        bottom: 10px;
+        bottom: 8px;
         padding: 6px 8px;
-        gap: 6px;
+        gap: 5px;
       }
       button {
-        padding: 6px 10px;
-        font-size: 0.78rem;
+        padding: 5px 8px;
+        font-size: 0.75rem;
+      }
+      button.bg-swatch {
+        width: 22px;
+        height: 22px;
       }
     }
   </style>
@@ -173,7 +193,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">ビーズアート・タッチ v1.0</div>
+    <div class="app-title">ビーズアート・タッチ v1.1</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -189,15 +209,15 @@
       <button type="button" data-size="small">小</button>
     </div>
 
-    <!-- かき分け幅 -->
+    <!-- かき分け幅（細め・優しめに調整） -->
     <div class="ctrl-group">
       <span class="ctrl-label">幅</span>
-      <button type="button" data-brush="65">細</button>
-      <button type="button" data-brush="115" class="active">中</button>
-      <button type="button" data-brush="180">太</button>
+      <button type="button" data-brush="28" class="active">細</button>
+      <button type="button" data-brush="52">中</button>
+      <button type="button" data-brush="88">太</button>
     </div>
 
-    <!-- 色テーマ -->
+    <!-- ビーズ色テーマ -->
     <div class="ctrl-group">
       <span class="ctrl-label">色</span>
       <button type="button" data-theme="rainbow" class="active">虹</button>
@@ -205,8 +225,17 @@
       <button type="button" data-theme="ocean">海</button>
     </div>
 
+    <!-- 背景色 -->
+    <div class="ctrl-group">
+      <span class="ctrl-label">背景</span>
+      <button type="button" class="bg-swatch active" data-bg="#11131a" title="黒" style="background-color:#11131a;"></button>
+      <button type="button" class="bg-swatch" data-bg="#f8f9fa" title="白" style="background-color:#f8f9fa;"></button>
+      <button type="button" class="bg-swatch" data-bg="#102542" title="紺" style="background-color:#102542;"></button>
+      <button type="button" class="bg-swatch" data-bg="#f3ebd8" title="生成り" style="background-color:#f3ebd8;"></button>
+    </div>
+
     <!-- アクション -->
-    <button type="button" id="btnReset" class="btn-reset">ならす（リセット）</button>
+    <button type="button" id="btnReset" class="btn-reset">ならす</button>
     <button type="button" id="btnSave" class="btn-save">保存</button>
   </div>
 
@@ -217,13 +246,14 @@
 
     // 設定パラメータ
     let beadSizeKey = 'medium'; // large / medium / small
-    let brushRadius = 115;      // かき分けの半径
+    let brushRadius = 28;       // かき分けの半径（v1.1で細め・繊細に調整）
     let colorTheme = 'rainbow'; // rainbow / pastel / ocean
+    let bgColor = '#11131a';    // 背景色
 
     const SIZE_CONFIG = {
-      large:  { radius: 13, gap: 3 },
-      medium: { radius: 8.5, gap: 2.2 },
-      small:  { radius: 5.5, gap: 1.6 }
+      large:  { radius: 13, gap: 1.5 },
+      medium: { radius: 9,  gap: 1.2 },
+      small:  { radius: 6,  gap: 1.0 }
     };
 
     const PALETTES = {
@@ -245,6 +275,7 @@
     let height = 0;
     let dpr = 1;
     let beads = [];
+    let maxRadius = 10;
 
     // ポインター管理（マルチタッチ対応）
     const activePointers = new Map();
@@ -253,24 +284,23 @@
     function initBeads() {
       const cfg = SIZE_CONFIG[beadSizeKey];
       const r = cfg.radius;
+      maxRadius = r * 1.05;
       const step = r * 2 + cfg.gap;
       const palette = PALETTES[colorTheme];
 
       beads = [];
       let row = 0;
-      for (let y = r; y < height + r; y += step * 0.92) {
+      for (let y = r; y < height - r * 0.2; y += step * 0.88) {
         const offsetX = (row % 2 === 0) ? 0 : step * 0.5;
-        for (let x = r - offsetX; x < width + r; x += step) {
-          const jitterX = (Math.random() - 0.5) * cfg.gap * 0.7;
-          const jitterY = (Math.random() - 0.5) * cfg.gap * 0.7;
+        for (let x = r - offsetX; x < width + r * 0.5; x += step) {
+          if (x < r * 0.5 || x > width - r * 0.5) continue;
           const color = palette[Math.floor(Math.random() * palette.length)];
-
           beads.push({
-            x: x + jitterX,
-            y: y + jitterY,
+            x: x,
+            y: y,
             vx: 0,
             vy: 0,
-            r: r * (0.94 + Math.random() * 0.12),
+            r: r * (0.95 + Math.random() * 0.08),
             color: color
           });
         }
@@ -292,10 +322,6 @@
 
     /**
      * 共通の力場関数（今後の視線入力・音声波紋からもそのまま呼び出せます）
-     * @param {number} px - 中心X座標
-     * @param {number} py - 中心Y座標
-     * @param {number} radius - 影響範囲の半径
-     * @param {number} strength - 押し出す強さ
      */
     function applyForce(px, py, radius, strength) {
       const rSq = radius * radius;
@@ -315,43 +341,119 @@
       }
     }
 
+    /**
+     * 空間グリッドを使った高速な衝突解決（ビーズ同士が重ならないように玉突き）
+     */
+    function resolveCollisions() {
+      const cellSize = maxRadius * 2.2;
+      const grid = new Map();
+      const len = beads.length;
+
+      // グリッドへ登録
+      for (let i = 0; i < len; i++) {
+        const b = beads[i];
+        const cx = Math.floor(b.x / cellSize);
+        const cy = Math.floor(b.y / cellSize);
+        const key = (cx + 1000) * 10000 + (cy + 1000);
+        let bucket = grid.get(key);
+        if (!bucket) {
+          bucket = [];
+          grid.set(key, bucket);
+        }
+        bucket.push(i);
+      }
+
+      // 周囲9マスのビーズ同士で重なりを押し戻す
+      for (let i = 0; i < len; i++) {
+        const a = beads[i];
+        const cx = Math.floor(a.x / cellSize);
+        const cy = Math.floor(a.y / cellSize);
+
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const key = (cx + ox + 1000) * 10000 + (cy + oy + 1000);
+            const bucket = grid.get(key);
+            if (!bucket) continue;
+
+            for (let k = 0; k < bucket.length; k++) {
+              const j = bucket[k];
+              if (j <= i) continue;
+
+              const b = beads[j];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const minDist = a.r + b.r + 0.5;
+              const distSq = dx * dx + dy * dy;
+
+              if (distSq < minDist * minDist && distSq > 0.0001) {
+                const dist = Math.sqrt(distSq);
+                const overlap = (minDist - dist) * 0.5;
+                const nx = dx / dist;
+                const ny = dy / dist;
+
+                // 位置の押し戻し
+                a.x -= nx * overlap;
+                a.y -= ny * overlap;
+                b.x += nx * overlap;
+                b.y += ny * overlap;
+
+                // 速度の少しの受け渡し（玉突き感）
+                const push = overlap * 0.12;
+                a.vx -= nx * push;
+                a.vy -= ny * push;
+                b.vx += nx * push;
+                b.vy += ny * push;
+              }
+            }
+          }
+        }
+      }
+    }
+
     // 物理更新
     function updatePhysics() {
-      const friction = 0.86; // 摩擦（小さいほどすぐ止まり、跡がクッキリ残る）
-      const margin = 4;
+      const friction = 0.80; // 摩擦を少し強めて落ち着きやすくする
+      const margin = 2;
 
       for (let i = 0; i < beads.length; i++) {
         const b = beads[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vx *= friction;
+        b.vy *= friction;
 
-        if (Math.abs(b.vx) > 0.01 || Math.abs(b.vy) > 0.01) {
-          b.x += b.vx;
-          b.y += b.vy;
-          b.vx *= friction;
-          b.vy *= friction;
+        if (Math.abs(b.vx) < 0.02) b.vx = 0;
+        if (Math.abs(b.vy) < 0.02) b.vy = 0;
+      }
 
-          // 画面端で跳ね返らずに収める
-          if (b.x < b.r + margin) {
-            b.x = b.r + margin;
-            b.vx *= -0.2;
-          } else if (b.x > width - b.r - margin) {
-            b.x = width - b.r - margin;
-            b.vx *= -0.2;
-          }
+      // 衝突判定（2回反復すると重なりが非常に減って綺麗になります）
+      resolveCollisions();
+      resolveCollisions();
 
-          if (b.y < b.r + margin) {
-            b.y = b.r + margin;
-            b.vy *= -0.2;
-          } else if (b.y > height - b.r - margin) {
-            b.y = height - b.r - margin;
-            b.vy *= -0.2;
-          }
+      // 画面端のクランプ
+      for (let i = 0; i < beads.length; i++) {
+        const b = beads[i];
+        if (b.x < b.r + margin) {
+          b.x = b.r + margin;
+          b.vx = Math.abs(b.vx) * 0.1;
+        } else if (b.x > width - b.r - margin) {
+          b.x = width - b.r - margin;
+          b.vx = -Math.abs(b.vx) * 0.1;
+        }
+
+        if (b.y < b.r + margin) {
+          b.y = b.r + margin;
+          b.vy = Math.abs(b.vy) * 0.1;
+        } else if (b.y > height - b.r - margin) {
+          b.y = height - b.r - margin;
+          b.vy = -Math.abs(b.vy) * 0.1;
         }
       }
     }
 
     // 描画
     function render() {
-      ctx.fillStyle = '#11131a';
+      ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, width, height);
 
       for (let i = 0; i < beads.length; i++) {
@@ -366,7 +468,7 @@
         // 立体感のハイライト
         ctx.beginPath();
         ctx.arc(b.x - b.r * 0.28, b.y - b.r * 0.28, b.r * 0.24, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
         ctx.fill();
       }
     }
@@ -380,7 +482,7 @@
     // ポインターイベント（タッチ・マウス共通）
     function handlePointerDown(e) {
       activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      applyForce(e.clientX, e.clientY, brushRadius, 4.5);
+      applyForce(e.clientX, e.clientY, brushRadius, 2.2);
     }
 
     function handlePointerMove(e) {
@@ -389,14 +491,13 @@
       const currX = e.clientX;
       const currY = e.clientY;
 
-      // 速く動かしても途切れないように間を補間して力を加える
       const dist = Math.hypot(currX - prev.x, currY - prev.y);
-      const steps = Math.max(1, Math.ceil(dist / 18));
+      const steps = Math.max(1, Math.ceil(dist / 10));
       for (let s = 1; s <= steps; s++) {
         const t = s / steps;
         const ix = prev.x + (currX - prev.x) * t;
         const iy = prev.y + (currY - prev.y) * t;
-        applyForce(ix, iy, brushRadius, 3.8);
+        applyForce(ix, iy, brushRadius, 1.9);
       }
 
       activePointers.set(e.pointerId, { x: currX, y: currY });
@@ -431,13 +532,23 @@
       });
     });
 
-    // ボタン操作（色テーマ）
+    // ボタン操作（ビーズ色テーマ）
     document.querySelectorAll('button[data-theme]').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('button[data-theme]').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         colorTheme = btn.dataset.theme;
         initBeads();
+      });
+    });
+
+    // ボタン操作（背景色）
+    document.querySelectorAll('button[data-bg]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('button[data-bg]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        bgColor = btn.dataset.bg;
+        document.body.style.backgroundColor = bgColor;
       });
     });
 
