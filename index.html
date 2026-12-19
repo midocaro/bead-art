@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v2.1</title>
+  <title>マーブルインク・アート v2.2</title>
   <style>
     * {
       box-sizing: border-box;
@@ -384,7 +384,7 @@
       transform: scale(0.97);
     }
 
-    /* 下部コントロールエリア（３タップで開閉） */
+    /* 下部コントロールエリア（常時ボタン＋３タップでメニュー） */
     .bottom-ui {
       position: fixed;
       bottom: 12px;
@@ -398,12 +398,43 @@
       max-width: calc(100% - 20px);
     }
 
+    .bottom-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* メニューバー外の「インクを足す」ボタン（偶然タッチOK） */
+    .quick-drop-btn {
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      background: linear-gradient(135deg, #a55eea, #7b2cbf);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 9px 20px;
+      font-size: 0.9rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(123, 44, 191, 0.42);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.1s ease, filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .quick-drop-btn:active {
+      transform: scale(0.92);
+      filter: brightness(1.12);
+    }
+
     .menu-toggle-btn {
       border: 1px solid rgba(255, 255, 255, 0.28);
       background: rgba(20, 23, 32, 0.82);
       color: #ffffff;
       border-radius: 999px;
-      padding: 7px 18px;
+      padding: 8px 18px;
       font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
@@ -413,6 +444,7 @@
       align-items: center;
       gap: 6px;
       transition: transform 0.1s ease, background 0.15s ease;
+      white-space: nowrap;
     }
 
     .menu-toggle-btn:active {
@@ -637,13 +669,17 @@
         padding: 7px 11px;
         font-size: 0.78rem;
       }
+      .quick-drop-btn {
+        padding: 8px 16px;
+        font-size: 0.84rem;
+      }
     }
   </style>
 </head>
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v2.1</div>
+    <div class="app-title">マーブルインク・アート v2.2</div>
   </div>
 
   <!-- 声モード用ミニ音量メーター -->
@@ -663,7 +699,7 @@
   <!-- ホーム画面 -->
   <div class="home-screen" id="homeScreen">
     <div class="home-card">
-      <h1 class="home-title">マーブルインク・アート v2.1</h1>
+      <h1 class="home-title">マーブルインク・アート v2.2</h1>
       <p class="home-subtitle">キャンパスの色・テーマ・操作モードをえらんでスタートしよう</p>
 
       <!-- ① キャンパスの色 -->
@@ -756,12 +792,12 @@
         </div>
       </div>
 
-      <!-- 声モード選択時のみ表示：波紋 / 波線の切替 -->
+      <!-- 声モード選択時のみ表示：波紋 / ラインの切替 -->
       <div class="voice-sub-box" id="voiceSubBox">
         <div class="home-section-label">声の模様パターンをえらぶ</div>
         <div class="voice-style-row" id="homeVoiceStyleRow">
           <button type="button" class="voice-style-btn active" data-vstyle="ring">🌊 声紋リング（波紋）</button>
-          <button type="button" class="voice-style-btn" data-vstyle="comb">〰️ 声のクシ（波線）</button>
+          <button type="button" class="voice-style-btn" data-vstyle="line">〰️ 声のライン（波線）</button>
         </div>
       </div>
 
@@ -769,9 +805,9 @@
     </div>
   </div>
 
-  <!-- プレイ画面下部UI（３タップでメニューを開閉） -->
+  <!-- プレイ画面下部UI（常時「インクを足す」＋３タップでメニュー） -->
   <div class="bottom-ui" id="bottomUi" style="display: none;">
-    <!-- プレイ中の六角形カラーパレット -->
+    <!-- プレイ中の六角形カラーパレット（メニュー内「インクを足す」用） -->
     <div class="hex-panel" id="hexPanel">
       <div class="hex-panel-header">
         <span id="hexPanelTitle">足すインクの色を選んで修正しよう</span>
@@ -796,15 +832,18 @@
         <span class="sens-label">しきい値</span>
         <input type="range" id="sensSlider" class="sens-slider" min="3" max="50" value="8">
       </div>
-      <button type="button" id="btnDrop" class="ctrl-btn btn-drop">インクを足す</button>
+      <button type="button" id="btnDrop" class="ctrl-btn btn-drop">インクを足す（色えらび）</button>
       <button type="button" id="btnSave" class="ctrl-btn btn-save">保存</button>
       <button type="button" id="btnHome" class="ctrl-btn btn-home">ホームへ戻る</button>
     </div>
 
-    <!-- ３タップでメニューボタン -->
-    <button type="button" id="btnToggleMenu" class="menu-toggle-btn">
-      <span id="menuBtnLabel">３タップでメニュー</span>
-    </button>
+    <!-- 常時表示のドック（偶然タッチOKの「インクを足す」＋「３タップでメニュー」） -->
+    <div class="bottom-dock">
+      <button type="button" id="btnQuickDrop" class="quick-drop-btn">🎨 インクを足す</button>
+      <button type="button" id="btnToggleMenu" class="menu-toggle-btn">
+        <span id="menuBtnLabel">３タップでメニュー</span>
+      </button>
+    </div>
   </div>
 
   <script>
@@ -824,6 +863,7 @@
     const bottomUi = document.getElementById('bottomUi');
     const controlsMenu = document.getElementById('controlsMenu');
     const btnToggleMenu = document.getElementById('btnToggleMenu');
+    const btnQuickDrop = document.getElementById('btnQuickDrop');
     const menuBtnLabel = document.getElementById('menuBtnLabel');
 
     const hexPanel = document.getElementById('hexPanel');
@@ -846,7 +886,7 @@
     let brushMode = '65';          // '36' | '65' | '105' | 'random'
     let colorTheme = 'custom';
     let inputMode = 'touch';       // 'touch' | 'voice'
-    let voiceStyle = 'ring';       // 'ring'（声紋リング） | 'comb'（声のクシ）
+    let voiceStyle = 'ring';       // 'ring'（声紋リング） | 'line'（声のライン）
     let canvasBgColor = '#FFFFFF';
     let menuOpen = false;
     let isPlaying = false;
@@ -863,20 +903,24 @@
     let timeData = null;
     let freqData = null;
     let voicePaused = false;
-    let voiceThreshold = 8;        // 初期値を下げて反応しやすく調整
+    let voiceThreshold = 8;
     let wasVoiceActive = false;
 
     // 声紋リング（波紋）用の状態
     let ringCenter = { x: 0, y: 0 };
-    let activeRings = [];          // { x, y, r, maxR, speed, strength, petals, phase }
+    let activeRings = [];
     let lastRingSpawnTime = 0;
+    let lastRingColor = null;
 
-    // 声のクシ（波線）用の状態
-    let combState = {
-      axis: 'x',                   // 'x'（横一斉） | 'y'（縦一斉）
-      pos: 0,                      // 進行位置
-      phase: 0,                    // うねりの位相
-      prevPoints: null             // 各クシ歯の直前座標
+    // 声のライン（波線）用の状態（無音は横一直線・音で波打つ）
+    let lineState = {
+      x: 0,
+      baseY: 0,
+      row: 0,
+      totalRows: 6,
+      phase: 0,
+      prevX: null,
+      prevY: null
     };
 
     const PALETTES = {
@@ -1039,6 +1083,12 @@
       return PALETTES[colorTheme] || [];
     }
 
+    // インクを足す用のパレット（自分色が未選択でも偶然タッチで楽しめるよう原色をフォールバック）
+    function getUsablePalette() {
+      const p = getActivePalette();
+      return p.length > 0 ? p : PALETTES.primary;
+    }
+
     function resize() {
       const maxDim = 820;
       const scale = Math.min(1, maxDim / Math.max(window.innerWidth, window.innerHeight));
@@ -1052,16 +1102,18 @@
 
       ringCenter.x = width * 0.5;
       ringCenter.y = height * 0.5;
-      resetCombState();
+      resetLineState();
 
       splatterCanvas();
     }
 
-    function resetCombState() {
-      combState.axis = 'x';
-      combState.pos = 0;
-      combState.phase = 0;
-      combState.prevPoints = null;
+    function resetLineState(rowIdx = 0) {
+      lineState.row = rowIdx % lineState.totalRows;
+      lineState.x = 0;
+      lineState.baseY = ((lineState.row + 0.5) / lineState.totalRows) * height;
+      lineState.phase = 0;
+      lineState.prevX = null;
+      lineState.prevY = null;
     }
 
     function splatterCanvas() {
@@ -1139,7 +1191,7 @@
       ctx.restore();
     }
 
-    function addMoreDrops(palette, count = 18) {
+    function addMoreDrops(palette, count = 16) {
       if (width <= 0 || height <= 0 || !palette || palette.length === 0) return;
       for (let i = 0; i < count; i++) {
         const cx = Math.random() * width;
@@ -1159,7 +1211,7 @@
     }
 
     /**
-     * マーブリング引き伸ばし関数（スライドタッチ・声のクシ共通）
+     * マーブリング引き伸ばし関数（スライドタッチ・声のライン共通）
      */
     function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
       if (!pixels) return;
@@ -1245,9 +1297,9 @@
 
     /**
      * 声紋リング（波紋）の1ステップをキャンバスへ適用
-     * リングのフチが声の高さに応じた花びら（声紋）状に波打ちながらインクを押し広げる
+     * 外向き押し出し＋わずかな渦（回転）を混ぜて色同士を綺麗に絡める
      */
-    function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, petals, phase) {
+    function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, petals, phase, swirlDir) {
       if (!pixels) return;
 
       const outerR = ringR + bandHalfWidth;
@@ -1281,15 +1333,18 @@
 
           if (distSq <= outerRSq && distSq >= innerRSq && distSq > 0.5) {
             const dist = Math.sqrt(distSq);
-            const bandNorm = 1 - Math.abs(dist - ringR) / bandHalfWidth; // 0..1（リング中心が1）
+            const bandNorm = 1 - Math.abs(dist - ringR) / bandHalfWidth;
             const angle = Math.atan2(dy, dx);
 
-            // 声紋の花びら・ギザギザ変調（声の高さで花びらの枚数が変わる）
             const voiceMod = 0.65 + 0.55 * Math.sin(angle * petals + phase);
-            const pull = bandNorm * bandNorm * pushStrength * voiceMod;
+            const radialPull = bandNorm * bandNorm * pushStrength * voiceMod;
+            // ほんの少し回転成分を加えて花びらを優美にうねらせる
+            const tangentPull = radialPull * 0.22 * swirlDir;
 
-            let sx = x - (dx / dist) * pull;
-            let sy = y - (dy / dist) * pull;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            let sx = x - (nx * radialPull - ny * tangentPull);
+            let sy = y - (ny * radialPull + nx * tangentPull);
 
             if (sx < 0) sx = 0;
             if (sx > width - 1) sx = width - 1;
@@ -1327,6 +1382,19 @@
       ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
 
+    // 前回とは違う色をパレットから選んで中心に1滴落とす
+    function dropFreshCenterInk(cx, cy, intensity) {
+      const palette = getUsablePalette();
+      let candidates = palette.filter(c => c !== lastRingColor);
+      if (candidates.length === 0) candidates = palette;
+      const nextColor = candidates[Math.floor(Math.random() * candidates.length)];
+      lastRingColor = nextColor;
+
+      const r = Math.min(width, height) * (0.04 + intensity * 0.045);
+      drawInkDrop(cx, cy, r, nextColor, 0.96);
+      syncImageBuffer();
+    }
+
     // =========================================
     // 声（発声）モード：Web Audio API 処理
     // =========================================
@@ -1357,9 +1425,10 @@
         wasVoiceActive = false;
         activeRings = [];
         lastRingSpawnTime = 0;
+        lastRingColor = null;
         ringCenter.x = width * 0.5;
         ringCenter.y = height * 0.5;
-        resetCombState();
+        resetLineState(0);
 
         updateVoicePauseUI();
         updateVoiceStyleUI();
@@ -1404,7 +1473,7 @@
     }
 
     function updateVoiceStyleUI() {
-      btnVoiceStyleToggle.textContent = voiceStyle === 'ring' ? '🌊 声紋リング' : '〰️ 声のクシ';
+      btnVoiceStyleToggle.textContent = voiceStyle === 'ring' ? '🌊 声紋リング' : '〰️ 声のライン';
       document.querySelectorAll('#homeVoiceStyleRow .voice-style-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.vstyle === voiceStyle);
       });
@@ -1416,7 +1485,6 @@
       analyser.getByteTimeDomainData(timeData);
       analyser.getByteFrequencyData(freqData);
 
-      // 音量（RMS）を 0〜100 スケールへ変換（感度高め）
       let sumSq = 0;
       for (let i = 0; i < timeData.length; i++) {
         const v = (timeData[i] - 128) / 128;
@@ -1459,42 +1527,43 @@
       }
 
       // =========================================
-      // パターンA：🌊 声紋リング（多重波紋）
+      // パターンA：🌊 声紋リング（毎回違う色を1滴落としてから多重波紋）
       // =========================================
       if (voiceStyle === 'ring') {
         const now = performance.now();
         const maxScreenR = Math.hypot(width, height) * 0.62;
         const scale = width / window.innerWidth;
 
-        // 声が出たら多重リング（3重）を一斉に発生させる
-        if (isLoud && (!wasVoiceActive || now - lastRingSpawnTime > 240)) {
-          const petals = Math.round(4 + pitchNorm * 10); // 低い声=4〜6枚、高い声=10〜14枚
+        if (isLoud && (!wasVoiceActive || now - lastRingSpawnTime > 260)) {
+          // 中心に前回とは違う色のインクを1滴落としてから波紋で広げる
+          dropFreshCenterInk(ringCenter.x, ringCenter.y, intensity);
+
+          const petals = Math.round(4 + pitchNorm * 10);
           const basePhase = Math.random() * Math.PI * 2;
           const basePush = (10 + intensity * 22) * scale;
           const bandW = (getCurrentBrushRadius() * 0.55) * scale;
+          const swirlDir = Math.random() < 0.5 ? 1 : -1;
 
-          // 何重にも同時に発生（3重リング）
           for (let k = 0; k < 3; k++) {
             activeRings.push({
               x: ringCenter.x,
               y: ringCenter.y,
-              r: (14 + k * 42) * scale,
+              r: (14 + k * 40) * scale,
               maxR: maxScreenR,
               speed: (8 + intensity * 12) * scale,
               bandW: Math.max(14, bandW),
               strength: basePush * (1 - k * 0.16),
               petals: petals,
-              phase: basePhase + k * 0.6
+              phase: basePhase + k * 0.6,
+              swirlDir: swirlDir
             });
           }
-          // 負荷軽減のため同時リング数を上限6本に制限
           if (activeRings.length > 6) {
             activeRings.splice(0, activeRings.length - 6);
           }
           lastRingSpawnTime = now;
         }
 
-        // 発生中のすべてのリングを外側へ広げながらインクを押し出す
         for (let i = activeRings.length - 1; i >= 0; i--) {
           const ring = activeRings[i];
           applyVoiceRingBand(
@@ -1504,7 +1573,8 @@
             ring.bandW,
             ring.strength,
             ring.petals,
-            ring.phase
+            ring.phase,
+            ring.swirlDir
           );
           ring.r += ring.speed;
           ring.strength *= 0.965;
@@ -1516,55 +1586,47 @@
       }
 
       // =========================================
-      // パターンB：〰️ 声のクシ（横・縦一斉スライド）
+      // パターンB：〰️ 声のライン（無音は横一直線・音で高さと周期の波線）
       // =========================================
-      else if (voiceStyle === 'comb') {
-        if (isLoud) {
-          const teethCount = 6;
-          const scale = width / window.innerWidth;
-          const speed = (6 + intensity * 18) * scale;
-          const waveAmp = (18 + intensity * 42) * scale;
-          const waveFreq = 0.12 + pitchNorm * 0.32;
-          const radius = Math.max(28, getCurrentBrushRadius() * 0.72);
+      else if (voiceStyle === 'line') {
+        const scale = width / window.innerWidth;
+        const speedX = (5.5 + intensity * 4.5) * scale;
+        lineState.x += speedX;
 
-          combState.pos += speed;
-          combState.phase += waveFreq;
+        // 無音時は振幅0（まっすぐ横一直線）、発声時は音量に応じた高さ＆声の高さに応じた周期
+        const waveAmp = isLoud ? (18 + intensity * (height * 0.22)) : 0;
+        const waveFreq = isLoud ? (0.18 + pitchNorm * 0.68) : 0;
+        lineState.phase += waveFreq;
 
-          const currentPoints = [];
-          if (combState.axis === 'x') {
-            // 左から右へ6本一斉に波線スライド
-            for (let i = 0; i < teethCount; i++) {
-              const baseY = ((i + 0.5) / teethCount) * height;
-              const offsetY = Math.sin(combState.phase + i * 0.9) * waveAmp;
-              currentPoints.push({ x: combState.pos, y: baseY + offsetY });
-            }
-          } else {
-            // 上から下へ6本一斉に波線スライド
-            for (let i = 0; i < teethCount; i++) {
-              const baseX = ((i + 0.5) / teethCount) * width;
-              const offsetX = Math.sin(combState.phase + i * 0.9) * waveAmp;
-              currentPoints.push({ x: baseX + offsetX, y: combState.pos });
-            }
+        const currX = lineState.x;
+        const currY = Math.max(8, Math.min(height - 8, lineState.baseY + Math.sin(lineState.phase) * waveAmp));
+
+        if (lineState.prevX !== null) {
+          const baseRadius = getCurrentBrushRadius();
+          const radius = isLoud ? baseRadius * (0.8 + intensity * 0.45) : Math.max(24, baseRadius * 0.55);
+
+          // 大きく波打ったときも滑らかに繋がるよう補間してインクを混ぜる
+          const dist = Math.hypot(currX - lineState.prevX, currY - lineState.prevY);
+          const stepSize = Math.max(4, radius * scale * 0.25);
+          const steps = Math.max(1, Math.ceil(dist / stepSize));
+
+          for (let s = 1; s <= steps; s++) {
+            const t0 = (s - 1) / steps;
+            const t1 = s / steps;
+            const x0 = lineState.prevX + (currX - lineState.prevX) * t0;
+            const y0 = lineState.prevY + (currY - lineState.prevY) * t0;
+            const x1 = lineState.prevX + (currX - lineState.prevX) * t1;
+            const y1 = lineState.prevY + (currY - lineState.prevY) * t1;
+            smearInk(x0, y0, x1, y1, radius, isLoud ? 0.92 : 0.72);
           }
+        }
 
-          if (combState.prevPoints) {
-            for (let i = 0; i < teethCount; i++) {
-              const p0 = combState.prevPoints[i];
-              const p1 = currentPoints[i];
-              smearInk(p0.x, p0.y, p1.x, p1.y, radius, 0.92);
-            }
-          }
-          combState.prevPoints = currentPoints;
+        lineState.prevX = currX;
+        lineState.prevY = currY;
 
-          // 端まで到達したら、横 ⇔ 縦 を切り替えて次のストロークへ
-          const limit = combState.axis === 'x' ? width : height;
-          if (combState.pos > limit) {
-            combState.axis = combState.axis === 'x' ? 'y' : 'x';
-            combState.pos = 0;
-            combState.prevPoints = null;
-          }
-        } else {
-          combState.prevPoints = null;
+        // 右端まで行ったら次の段の左端へ
+        if (lineState.x > width) {
+          resetLineState(lineState.row + 1);
         }
       }
 
@@ -1573,7 +1635,7 @@
     }
 
     // =========================================
-    // ポインターイベント（スライドタッチ / 声モード時の中心指定）
+    // ポインターイベント（スライドタッチ / 声モード時の場所指定）
     // =========================================
     function toCanvasCoord(clientX, clientY) {
       const rect = canvas.getBoundingClientRect();
@@ -1588,9 +1650,16 @@
       const p = toCanvasCoord(e.clientX, e.clientY);
 
       if (inputMode === 'voice') {
-        // 声紋リングの中心をタップした位置に移動
-        ringCenter.x = p.x;
-        ringCenter.y = p.y;
+        if (voiceStyle === 'ring') {
+          ringCenter.x = p.x;
+          ringCenter.y = p.y;
+        } else {
+          // 声のライン時はタップした高さから左端（またはその位置）へ移動
+          lineState.baseY = p.y;
+          lineState.x = p.x;
+          lineState.prevX = null;
+          lineState.prevY = null;
+        }
         return;
       }
 
@@ -1630,6 +1699,11 @@
     window.addEventListener('pointercancel', handlePointerUp);
     window.addEventListener('resize', resize);
 
+    // メニューバー外の「🎨 インクを足す」ボタン（偶然タッチOK：ワンタップで即インク追加）
+    btnQuickDrop.addEventListener('click', () => {
+      addMoreDrops(getUsablePalette(), 14);
+    });
+
     // メニュー開閉（閉じているときは３タップで開く、開いているときは１タップで閉じる）
     function setMenuOpen(open) {
       menuOpen = open;
@@ -1659,13 +1733,13 @@
       }
     });
 
-    // プレイ中：声のパターン切替（波紋 ⇔ 波線）
+    // プレイ中：声のパターン切替（波紋 ⇔ ライン）
     btnVoiceStyleToggle.addEventListener('click', () => {
-      voiceStyle = voiceStyle === 'ring' ? 'comb' : 'ring';
+      voiceStyle = voiceStyle === 'ring' ? 'line' : 'ring';
       activeRings = [];
-      resetCombState();
+      resetLineState(0);
       updateVoiceStyleUI();
-      showToast(voiceStyle === 'ring' ? '🌊 声紋リングに切り替えました' : '〰️ 声のクシに切り替えました');
+      showToast(voiceStyle === 'ring' ? '🌊 声紋リングに切り替えました' : '〰️ 声のラインに切り替えました');
     });
 
     // 声モードの一時停止・感度調整
@@ -1766,7 +1840,7 @@
       homeScreen.classList.remove('hidden');
     });
 
-    // プレイ中：インクを足すボタン
+    // プレイ中（メニュー内）：インクを足す（色えらび）ボタン
     document.getElementById('btnDrop').addEventListener('click', () => {
       addSelectedColors = [...getActivePalette()];
       document.getElementById('btnAddBlackInk').classList.toggle('active', addSelectedColors.includes('#000000'));
