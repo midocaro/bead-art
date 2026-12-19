@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.3</title>
+  <title>マーブルインク・アート v1.4</title>
   <style>
     * {
       box-sizing: border-box;
@@ -149,7 +149,9 @@
       justify-content: center;
       gap: 4px;
       max-width: 260px;
-      min-height: 18px;
+      min-height: 20px;
+      font-size: 0.72rem;
+      color: #6b7280;
     }
 
     .preview-dot {
@@ -310,7 +312,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.3</div>
+    <div class="app-title">マーブルインク・アート v1.4</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -319,7 +321,7 @@
 
   <div class="bottom-ui">
     <!-- 六角形カラーパレット（自分色 / インクを足す 共通） -->
-    <div class="hex-panel" id="hexPanel">
+    <div class="hex-panel show" id="hexPanel">
       <div class="hex-panel-header">
         <span id="hexPanelTitle">使う色(C)をタップして選ぼう</span>
         <button type="button" id="btnCloseHex" class="ctrl-btn btn-close-hex">閉じる</button>
@@ -342,7 +344,7 @@
         <button type="button" class="ctrl-btn" data-brush="105">太</button>
       </div>
 
-      <!-- インクのテーマ（基本は「自分色」） -->
+      <!-- インクのテーマ（基本は「自分色」・色未選択） -->
       <div class="ctrl-group">
         <span class="ctrl-label">色</span>
         <button type="button" class="ctrl-btn active" data-theme="custom">自分色</button>
@@ -371,10 +373,9 @@
     const hexPreview = document.getElementById('hexPreview');
     const btnApplyHex = document.getElementById('btnApplyHex');
 
-    // 設定パラメータ（基本系は「自分色」・白いキャンバス）
+    // 設定パラメータ（基本系は「自分色」・色は何も選択されていない状態）
     let brushRadius = 65;
     let colorTheme = 'custom';
-    // パレットの用途: 'custom'（新しく垂らす） / 'add'（現在のキャンバスにインクを足す）
     let hexMode = 'custom';
 
     const PALETTES = {
@@ -386,10 +387,9 @@
       sunset:  ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
     };
 
-    // 「自分色」の初期選択色（原色4色）
-    let customSelectedColors = ['#E60012', '#0068B7', '#FFD900', '#009944'];
-    // 「インクを足す」で編集する一時的な色配列
-    let addSelectedColors = [...customSelectedColors];
+    // スタート時は何も色を選択していない
+    let customSelectedColors = [];
+    let addSelectedColors = [];
 
     let width = 0;
     let height = 0;
@@ -398,7 +398,6 @@
     let tempPixels = null;
     const activePointers = new Map();
 
-    // 現在編集中の色配列を取得
     function getEditingColors() {
       return hexMode === 'add' ? addSelectedColors : customSelectedColors;
     }
@@ -449,10 +448,8 @@
             const list = getEditingColors();
             const idx = list.indexOf(hex);
             if (idx >= 0) {
-              if (list.length > 1) {
-                list.splice(idx, 1);
-                cell.classList.remove('selected');
-              }
+              list.splice(idx, 1);
+              cell.classList.remove('selected');
             } else {
               list.push(hex);
               cell.classList.add('selected');
@@ -467,7 +464,6 @@
       updateHexPreview();
     }
 
-    // パレットの選択状態表示を更新
     function syncHexCellSelections() {
       const list = getEditingColors();
       document.querySelectorAll('.hex-cell').forEach(cell => {
@@ -490,6 +486,10 @@
     function updateHexPreview() {
       hexPreview.innerHTML = '';
       const list = getEditingColors();
+      if (list.length === 0) {
+        hexPreview.textContent = '色がまだ選ばれていません';
+        return;
+      }
       list.forEach(hex => {
         const dot = document.createElement('span');
         dot.className = 'preview-dot';
@@ -501,16 +501,14 @@
 
     function getActivePalette() {
       if (colorTheme === 'custom') {
-        return customSelectedColors.length > 0 ? customSelectedColors : ['#E60012'];
+        return customSelectedColors;
       }
-      return PALETTES[colorTheme] || PALETTES.primary;
+      return PALETTES[colorTheme] || [];
     }
 
-    // パレットを開く（'custom' または 'add'）
     function openHexPanel(mode) {
       hexMode = mode;
       if (mode === 'add') {
-        // 現在のテーマの色を初期選択としてコピー
         addSelectedColors = [...getActivePalette()];
         hexPanelTitle.textContent = '足すインクの色を選んで修正しよう';
         btnApplyHex.textContent = 'この色でインクを足す';
@@ -535,45 +533,45 @@
       canvas.style.width = window.innerWidth + 'px';
       canvas.style.height = window.innerHeight + 'px';
 
-      // 起動時は白いキャンバスで「自分色」を垂らす
+      // 起動時は何も色がない真っ白な画面
       splatterCanvas(true);
     }
 
-    // キャンバスにインクを垂らす
+    // キャンバスにインクを垂らす（色が0個のときは真っ白な画面）
     function splatterCanvas(whiteBase = (colorTheme === 'custom')) {
       const palette = getActivePalette();
 
-      // 基本系（「自分色」）は白いキャンバスからスタート
-      ctx.fillStyle = whiteBase ? '#FFFFFF' : palette[0];
+      ctx.fillStyle = (whiteBase || palette.length === 0) ? '#FFFFFF' : palette[0];
       ctx.fillRect(0, 0, width, height);
 
-      if (whiteBase) {
-        // 白い余白を活かしながら、カラフルなインクを散らす
-        const dropCount = 48;
-        for (let i = 0; i < dropCount; i++) {
-          const cx = Math.random() * width;
-          const cy = Math.random() * height;
-          const r = Math.min(width, height) * (0.04 + Math.random() * 0.11);
-          const color = palette[Math.floor(Math.random() * palette.length)];
-          drawInkDrop(cx, cy, r, color, 0.94);
-        }
-      } else {
-        const baseCount = 65;
-        for (let i = 0; i < baseCount; i++) {
-          const cx = Math.random() * width;
-          const cy = Math.random() * height;
-          const r = Math.min(width, height) * (0.12 + Math.random() * 0.22);
-          const color = palette[Math.floor(Math.random() * palette.length)];
-          drawInkDrop(cx, cy, r, color, 0.94);
-        }
+      if (palette.length > 0) {
+        if (whiteBase) {
+          const dropCount = 48;
+          for (let i = 0; i < dropCount; i++) {
+            const cx = Math.random() * width;
+            const cy = Math.random() * height;
+            const r = Math.min(width, height) * (0.04 + Math.random() * 0.11);
+            const color = palette[Math.floor(Math.random() * palette.length)];
+            drawInkDrop(cx, cy, r, color, 0.94);
+          }
+        } else {
+          const baseCount = 65;
+          for (let i = 0; i < baseCount; i++) {
+            const cx = Math.random() * width;
+            const cy = Math.random() * height;
+            const r = Math.min(width, height) * (0.12 + Math.random() * 0.22);
+            const color = palette[Math.floor(Math.random() * palette.length)];
+            drawInkDrop(cx, cy, r, color, 0.94);
+          }
 
-        const dropCount = 90;
-        for (let i = 0; i < dropCount; i++) {
-          const cx = Math.random() * width;
-          const cy = Math.random() * height;
-          const r = Math.min(width, height) * (0.025 + Math.random() * 0.08);
-          const color = palette[Math.floor(Math.random() * palette.length)];
-          drawInkDrop(cx, cy, r, color, 0.96);
+          const dropCount = 90;
+          for (let i = 0; i < dropCount; i++) {
+            const cx = Math.random() * width;
+            const cy = Math.random() * height;
+            const r = Math.min(width, height) * (0.025 + Math.random() * 0.08);
+            const color = palette[Math.floor(Math.random() * palette.length)];
+            drawInkDrop(cx, cy, r, color, 0.96);
+          }
         }
       }
 
@@ -601,12 +599,12 @@
     }
 
     function addMoreDrops(palette, count = 16) {
-      const colors = (palette && palette.length > 0) ? palette : getActivePalette();
+      if (!palette || palette.length === 0) return;
       for (let i = 0; i < count; i++) {
         const cx = Math.random() * width;
         const cy = Math.random() * height;
         const r = Math.min(width, height) * (0.03 + Math.random() * 0.065);
-        const color = colors[Math.floor(Math.random() * colors.length)];
+        const color = palette[Math.floor(Math.random() * palette.length)];
         drawInkDrop(cx, cy, r, color, 0.96);
       }
       syncImageBuffer();
@@ -776,7 +774,7 @@
     });
 
     document.getElementById('btnClearHex').addEventListener('click', () => {
-      setEditingColors(['#FFFFFF']);
+      setEditingColors([]);
       syncHexCellSelections();
     });
 
