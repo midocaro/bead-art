@@ -1,0 +1,1023 @@
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+const toast = document.getElementById('toast');
+const homeScreen = document.getElementById('homeScreen');
+const homeHexWrap = document.getElementById('homeHexWrap');
+const bgHexGrid = document.getElementById('bgHexGrid');
+const homeHexGrid = document.getElementById('homeHexGrid');
+const homeHexPreview = document.getElementById('homeHexPreview');
+const currentBgDot = document.getElementById('currentBgDot');
+const btnBgWhite = document.getElementById('btnBgWhite');
+const btnBgBlack = document.getElementById('btnBgBlack');
+const voiceSubBox = document.getElementById('voiceSubBox');
+
+const bottomUi = document.getElementById('bottomUi');
+const controlsMenu = document.getElementById('controlsMenu');
+const btnToggleMenu = document.getElementById('btnToggleMenu');
+const btnQuickDrop = document.getElementById('btnQuickDrop');
+const menuBtnLabel = document.getElementById('menuBtnLabel');
+
+const hexPanel = document.getElementById('hexPanel');
+const hexGrid = document.getElementById('hexGrid');
+const hexPreview = document.getElementById('hexPreview');
+const btnApplyHex = document.getElementById('btnApplyHex');
+
+// 声モード関連UI
+const voiceHud = document.getElementById('voiceHud');
+const voiceDot = document.getElementById('voiceDot');
+const voiceMeterFill = document.getElementById('voiceMeterFill');
+const voiceThresholdMark = document.getElementById('voiceThresholdMark');
+const voiceStatusText = document.getElementById('voiceStatusText');
+const voiceMenuControls = document.getElementById('voiceMenuControls');
+const btnVoiceStyleToggle = document.getElementById('btnVoiceStyleToggle');
+const btnVoicePause = document.getElementById('btnVoicePause');
+const sensSlider = document.getElementById('sensSlider');
+
+// 設定パラメータ
+let brushMode = '65';          // '36' | '65' | '105' | 'random'
+let colorTheme = 'custom';
+let inputMode = 'touch';       // 'touch' | 'voice'
+let voiceStyle = 'ring';       // 'ring'（ランダム声紋リング） | 'line'（声の5本ライン）
+let canvasBgColor = '#FFFFFF';
+let menuOpen = false;
+let isPlaying = false;
+
+// ３タップ判定用
+let menuTapCount = 0;
+let menuTapTimer = null;
+
+// Web Audio API（声モード）関連
+let audioCtx = null;
+let analyser = null;
+let micStream = null;
+let voiceRafId = null;
+let timeData = null;
+let freqData = null;
+let voicePaused = false;
+let voiceThreshold = 8;
+let wasVoiceActive = false;
+
+// 声紋リング（波紋）用の状態（ランダム位置で発生）
+let activeRings = [];
+let lastRingSpawnTime = 0;
+let lastRingColor = null;
+
+// 声の5本ライン（波線）用の状態（常に5本が並走・無音は横一直線・音で波打つ）
+const LINE_COUNT = 5;
+let lineState = {
+  x: 0,
+  phase: 0,
+  prevPoints: null // [{ x, y }, ...] x 5
+};
+
+const PALETTES = {
+  primary: ['#E60012', '#0068B7', '#FFD900', '#009944', '#FF7F00', '#7E2FA0'],
+  sakura:  ['#FFFFFF', '#FFF0F5', '#FFD6E7', '#FFB7C5', '#FF8FAB', '#F4ACB7', '#E6E6FA', '#D8F3DC'],
+  vivid:   ['#FF3E6C', '#FF9F1C', '#FFEA00', '#06D6A0', '#118AB2', '#7B2CBF', '#00F5D4', '#FFFFFF'],
+  pastel:  ['#FFB5A7', '#FCD5CE', '#F8EDEB', '#B8F2E6', '#AED9E0', '#E2C2FF', '#FFF1A8', '#FFC8DD'],
+  ocean:   ['#03045E', '#0077B6', '#00B4D8', '#48CAE4', '#90E0EF', '#CAF0F8', '#023E8A', '#64DFDF'],
+  sunset:  ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
+};
+
+let customSelectedColors = [];
+let addSelectedColors = [];
+
+let width = 0;
+let height = 0;
+let imgData = null;
+let pixels = null;
+let tempPixels = null;
+const activePointers = new Map();
+
+function showToast(msg, isError = false) {
+  toast.textContent = msg;
+  toast.classList.toggle('error', isError);
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), isError ? 3200 : 1800);
+}
+
+function getCurrentBrushRadius() {
+  if (brushMode === 'random') {
+    return 26 + Math.random() * 89;
+  }
+  return Number(brushMode);
+}
+
+function createHexPalette(containerEl, onToggleColor) {
+  containerEl.innerHTML = '';
+  const R = 5;
+
+  for (let q = -R; q <= R; q++) {
+    const rowDiv = document.createElement('div');
+    rowDiv.className = 'hex-row';
+    const rowCount = (2 * R + 1) - Math.abs(q);
+    const startX = -((rowCount - 1) / 2);
+
+    for (let i = 0; i < rowCount; i++) {
+      const x = startX + i;
+      const y = q;
+      const dist = Math.hypot(x * 0.96, y * 1.04) / R;
+      const angle = Math.atan2(y, x) * (180 / Math.PI);
+      const hue = (angle + 360 + 35) % 360;
+
+      let hex;
+      if (dist < 0.08) {
+        hex = '#FFFFFF';
+      } else {
+        const sat = Math.min(100, 35 + dist * 65);
+        const light = Math.max(18, 96 - dist * 58);
+        hex = hslToHex(hue, sat, light);
+      }
+
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'hex-cell';
+      cell.style.backgroundColor = hex;
+      cell.dataset.hex = hex;
+
+      cell.addEventListener('click', () => onToggleColor(hex));
+      rowDiv.appendChild(cell);
+    }
+    containerEl.appendChild(rowDiv);
+  }
+}
+
+function setCanvasBgColor(hex, shouldRedraw = true) {
+  canvasBgColor = hex.toUpperCase();
+  currentBgDot.style.backgroundColor = canvasBgColor;
+  btnBgWhite.classList.toggle('active', canvasBgColor === '#FFFFFF');
+  btnBgBlack.classList.toggle('active', canvasBgColor === '#000000');
+
+  bgHexGrid.querySelectorAll('.hex-cell').forEach(cell => {
+    cell.classList.toggle('selected', cell.dataset.hex === canvasBgColor);
+  });
+
+  document.body.style.backgroundColor = canvasBgColor;
+  canvas.style.backgroundColor = canvasBgColor;
+  if (shouldRedraw) {
+    splatterCanvas();
+  }
+}
+
+function buildAllPalettes() {
+  createHexPalette(bgHexGrid, (hex) => {
+    setCanvasBgColor(hex, true);
+  });
+  setCanvasBgColor('#FFFFFF', false);
+
+  createHexPalette(homeHexGrid, (hex) => {
+    toggleHomeCustomInk(hex);
+  });
+
+  createHexPalette(hexGrid, (hex) => {
+    const idx = addSelectedColors.indexOf(hex);
+    if (idx >= 0) {
+      addSelectedColors.splice(idx, 1);
+    } else {
+      addSelectedColors.push(hex);
+    }
+    syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
+  });
+
+  syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
+  syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
+}
+
+function toggleHomeCustomInk(hex) {
+  const idx = customSelectedColors.indexOf(hex);
+  if (idx >= 0) {
+    customSelectedColors.splice(idx, 1);
+    splatterCanvas();
+  } else {
+    customSelectedColors.push(hex);
+    dropSingleColorCluster(hex, 8);
+  }
+  syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
+  document.getElementById('btnHomeBlackInk').classList.toggle('active', customSelectedColors.includes('#000000'));
+}
+
+function syncPaletteUI(gridEl, previewEl, colorList) {
+  gridEl.querySelectorAll('.hex-cell').forEach(cell => {
+    cell.classList.toggle('selected', colorList.includes(cell.dataset.hex));
+  });
+  previewEl.innerHTML = '';
+  if (colorList.length === 0) {
+    previewEl.textContent = '色がまだ選ばれていません';
+    return;
+  }
+  colorList.forEach(hex => {
+    const dot = document.createElement('span');
+    dot.className = 'preview-dot';
+    dot.style.backgroundColor = hex;
+    dot.title = hex;
+    previewEl.appendChild(dot);
+  });
+}
+
+function hslToHex(h, s, l) {
+  l /= 100;
+  const a = (s * Math.min(l, 1 - l)) / 100;
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+    return Math.round(255 * color).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+}
+
+function getActivePalette() {
+  if (colorTheme === 'custom') return customSelectedColors;
+  return PALETTES[colorTheme] || [];
+}
+
+function getUsablePalette() {
+  const p = getActivePalette();
+  return p.length > 0 ? p : PALETTES.primary;
+}
+
+function resize() {
+  const maxDim = 820;
+  const scale = Math.min(1, maxDim / Math.max(window.innerWidth, window.innerHeight));
+  width = Math.max(1, Math.floor(window.innerWidth * scale));
+  height = Math.max(1, Math.floor(window.innerHeight * scale));
+
+  canvas.width = width;
+  canvas.height = height;
+  canvas.style.width = window.innerWidth + 'px';
+  canvas.style.height = window.innerHeight + 'px';
+
+  resetLineState();
+  splatterCanvas();
+}
+
+function resetLineState() {
+  lineState.x = 0;
+  lineState.phase = 0;
+  lineState.prevPoints = null;
+}
+
+function splatterCanvas() {
+  if (width <= 0 || height <= 0) return;
+  const palette = getActivePalette();
+
+  document.body.style.backgroundColor = canvasBgColor;
+  canvas.style.backgroundColor = canvasBgColor;
+
+  ctx.fillStyle = canvasBgColor;
+  ctx.fillRect(0, 0, width, height);
+
+  if (palette.length > 0) {
+    if (colorTheme === 'custom') {
+      const dropCount = 42;
+      for (let i = 0; i < dropCount; i++) {
+        const cx = Math.random() * width;
+        const cy = Math.random() * height;
+        const r = Math.min(width, height) * (0.04 + Math.random() * 0.11);
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        drawInkDrop(cx, cy, r, color, 0.94);
+      }
+    } else {
+      const baseCount = 36;
+      for (let i = 0; i < baseCount; i++) {
+        const cx = Math.random() * width;
+        const cy = Math.random() * height;
+        const r = Math.min(width, height) * (0.09 + Math.random() * 0.16);
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        drawInkDrop(cx, cy, r, color, 0.92);
+      }
+
+      const dropCount = 60;
+      for (let i = 0; i < dropCount; i++) {
+        const cx = Math.random() * width;
+        const cy = Math.random() * height;
+        const r = Math.min(width, height) * (0.025 + Math.random() * 0.075);
+        const color = palette[Math.floor(Math.random() * palette.length)];
+        drawInkDrop(cx, cy, r, color, 0.96);
+      }
+    }
+  }
+
+  syncImageBuffer();
+}
+
+function dropSingleColorCluster(hex, count = 8) {
+  if (width <= 0 || height <= 0) return;
+  for (let i = 0; i < count; i++) {
+    const cx = Math.random() * width;
+    const cy = Math.random() * height;
+    const r = Math.min(width, height) * (0.04 + Math.random() * 0.09);
+    drawInkDrop(cx, cy, r, hex, 0.95);
+  }
+  syncImageBuffer();
+}
+
+function drawInkDrop(cx, cy, r, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+
+  const steps = 20;
+  for (let i = 0; i <= steps; i++) {
+    const angle = (i / steps) * Math.PI * 2;
+    const wobble = 0.88 + Math.random() * 0.24;
+    const px = cx + Math.cos(angle) * r * wobble;
+    const py = cy + Math.sin(angle) * r * wobble;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function addMoreDrops(palette, count = 16) {
+  if (width <= 0 || height <= 0 || !palette || palette.length === 0) return;
+  for (let i = 0; i < count; i++) {
+    const cx = Math.random() * width;
+    const cy = Math.random() * height;
+    const r = Math.min(width, height) * (0.03 + Math.random() * 0.065);
+    const color = palette[Math.floor(Math.random() * palette.length)];
+    drawInkDrop(cx, cy, r, color, 0.96);
+  }
+  syncImageBuffer();
+}
+
+function syncImageBuffer() {
+  if (width <= 0 || height <= 0) return;
+  imgData = ctx.getImageData(0, 0, width, height);
+  pixels = imgData.data;
+  tempPixels = new Uint8ClampedArray(pixels);
+}
+
+/**
+ * マーブリング引き伸ばし関数（スライドタッチ・声の5本ライン共通）
+ */
+function smearInk(x0, y0, x1, y1, radius, strength = 0.88) {
+  if (!pixels) return;
+
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  if (Math.hypot(dx, dy) < 0.2) return;
+
+  const scale = width / window.innerWidth;
+  const r = radius * scale;
+  const rSq = r * r;
+
+  const minX = Math.max(0, Math.floor(Math.min(x0, x1) - r));
+  const maxX = Math.min(width - 1, Math.ceil(Math.max(x0, x1) + r));
+  const minY = Math.max(0, Math.floor(Math.min(y0, y1) - r));
+  const maxY = Math.min(height - 1, Math.ceil(Math.max(y0, y1) + r));
+
+  for (let y = minY; y <= maxY; y++) {
+    const rowOffset = y * width * 4;
+    for (let x = minX; x <= maxX; x++) {
+      const idx = rowOffset + x * 4;
+      tempPixels[idx]     = pixels[idx];
+      tempPixels[idx + 1] = pixels[idx + 1];
+      tempPixels[idx + 2] = pixels[idx + 2];
+      tempPixels[idx + 3] = 255;
+    }
+  }
+
+  for (let y = minY; y <= maxY; y++) {
+    const oy = y - y1;
+    for (let x = minX; x <= maxX; x++) {
+      const ox = x - x1;
+      const distSq = ox * ox + oy * oy;
+
+      if (distSq < rSq) {
+        const dist = Math.sqrt(distSq);
+        const falloff = Math.pow(1 - dist / r, 1.5);
+        const pull = falloff * strength;
+
+        let sx = x - dx * pull;
+        let sy = y - dy * pull;
+
+        if (sx < 0) sx = 0;
+        if (sx > width - 1) sx = width - 1;
+        if (sy < 0) sy = 0;
+        if (sy > height - 1) sy = height - 1;
+
+        const xL = Math.floor(sx);
+        const yT = Math.floor(sy);
+        const xR = Math.min(width - 1, xL + 1);
+        const yB = Math.min(height - 1, yT + 1);
+        const fx = sx - xL;
+        const fy = sy - yT;
+
+        const iTL = (yT * width + xL) * 4;
+        const iTR = (yT * width + xR) * 4;
+        const iBL = (yB * width + xL) * 4;
+        const iBR = (yB * width + xR) * 4;
+
+        const wTL = (1 - fx) * (1 - fy);
+        const wTR = fx * (1 - fy);
+        const wBL = (1 - fx) * fy;
+        const wBR = fx * fy;
+
+        const outIdx = (y * width + x) * 4;
+        const src = tempPixels;
+
+        const mix = 0.9;
+        const nr = src[iTL] * wTL + src[iTR] * wTR + src[iBL] * wBL + src[iBR] * wBR;
+        const ng = src[iTL + 1] * wTL + src[iTR + 1] * wTR + src[iBL + 1] * wBL + src[iBR + 1] * wBR;
+        const nb = src[iTL + 2] * wTL + src[iTR + 2] * wTR + src[iBL + 2] * wBL + src[iBR + 2] * wBR;
+
+        pixels[outIdx]     = pixels[outIdx] * (1 - mix) + nr * mix;
+        pixels[outIdx + 1] = pixels[outIdx + 1] * (1 - mix) + ng * mix;
+        pixels[outIdx + 2] = pixels[outIdx + 2] * (1 - mix) + nb * mix;
+        pixels[outIdx + 3] = 255;
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
+}
+
+/**
+ * 声紋リング（波紋）の1ステップをキャンバスへ適用
+ */
+function applyVoiceRingBand(cx, cy, ringR, bandHalfWidth, pushStrength, petals, phase, swirlDir) {
+  if (!pixels) return;
+
+  const outerR = ringR + bandHalfWidth;
+  const innerR = Math.max(0, ringR - bandHalfWidth);
+  const outerRSq = outerR * outerR;
+  const innerRSq = innerR * innerR;
+
+  const minX = Math.max(0, Math.floor(cx - outerR));
+  const maxX = Math.min(width - 1, Math.ceil(cx + outerR));
+  const minY = Math.max(0, Math.floor(cy - outerR));
+  const maxY = Math.min(height - 1, Math.ceil(cy + outerR));
+
+  if (minX >= maxX || minY >= maxY) return;
+
+  for (let y = minY; y <= maxY; y++) {
+    const rowOffset = y * width * 4;
+    for (let x = minX; x <= maxX; x++) {
+      const idx = rowOffset + x * 4;
+      tempPixels[idx]     = pixels[idx];
+      tempPixels[idx + 1] = pixels[idx + 1];
+      tempPixels[idx + 2] = pixels[idx + 2];
+      tempPixels[idx + 3] = 255;
+    }
+  }
+
+  for (let y = minY; y <= maxY; y++) {
+    const dy = y - cy;
+    for (let x = minX; x <= maxX; x++) {
+      const dx = x - cx;
+      const distSq = dx * dx + dy * dy;
+
+      if (distSq <= outerRSq && distSq >= innerRSq && distSq > 0.5) {
+        const dist = Math.sqrt(distSq);
+        const bandNorm = 1 - Math.abs(dist - ringR) / bandHalfWidth;
+        const angle = Math.atan2(dy, dx);
+
+        const voiceMod = 0.65 + 0.55 * Math.sin(angle * petals + phase);
+        const radialPull = bandNorm * bandNorm * pushStrength * voiceMod;
+        const tangentPull = radialPull * 0.22 * swirlDir;
+
+        const nx = dx / dist;
+        const ny = dy / dist;
+        let sx = x - (nx * radialPull - ny * tangentPull);
+        let sy = y - (ny * radialPull + nx * tangentPull);
+
+        if (sx < 0) sx = 0;
+        if (sx > width - 1) sx = width - 1;
+        if (sy < 0) sy = 0;
+        if (sy > height - 1) sy = height - 1;
+
+        const xL = Math.floor(sx);
+        const yT = Math.floor(sy);
+        const xR = Math.min(width - 1, xL + 1);
+        const yB = Math.min(height - 1, yT + 1);
+        const fx = sx - xL;
+        const fy = sy - yT;
+
+        const iTL = (yT * width + xL) * 4;
+        const iTR = (yT * width + xR) * 4;
+        const iBL = (yB * width + xL) * 4;
+        const iBR = (yB * width + xR) * 4;
+
+        const wTL = (1 - fx) * (1 - fy);
+        const wTR = fx * (1 - fy);
+        const wBL = (1 - fx) * fy;
+        const wBR = fx * fy;
+
+        const outIdx = (y * width + x) * 4;
+        const src = tempPixels;
+
+        pixels[outIdx]     = src[iTL] * wTL + src[iTR] * wTR + src[iBL] * wBL + src[iBR] * wBR;
+        pixels[outIdx + 1] = src[iTL + 1] * wTL + src[iTR + 1] * wTR + src[iBL + 1] * wBL + src[iBR + 1] * wBR;
+        pixels[outIdx + 2] = src[iTL + 2] * wTL + src[iTR + 2] * wTR + src[iBL + 2] * wBL + src[iBR + 2] * wBR;
+        pixels[outIdx + 3] = 255;
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0, minX, minY, maxX - minX + 1, maxY - minY + 1);
+}
+
+// 前回とは違う色をパレットから選んで指定位置に1滴落とす
+function dropFreshCenterInk(cx, cy, intensity) {
+  const palette = getUsablePalette();
+  let candidates = palette.filter(c => c !== lastRingColor);
+  if (candidates.length === 0) candidates = palette;
+  const nextColor = candidates[Math.floor(Math.random() * candidates.length)];
+  lastRingColor = nextColor;
+
+  const r = Math.min(width, height) * (0.04 + intensity * 0.045);
+  drawInkDrop(cx, cy, r, nextColor, 0.96);
+  syncImageBuffer();
+}
+
+// =========================================
+// 声（発声）モード：Web Audio API 処理
+// =========================================
+async function startVoiceEngine() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      showToast('このブラウザはマイク入力に対応していません', true);
+      return false;
+    }
+
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AudioContextClass();
+    if (audioCtx.state === 'suspended') {
+      await audioCtx.resume();
+    }
+
+    const source = audioCtx.createMediaStreamSource(micStream);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 1024;
+    analyser.smoothingTimeConstant = 0.65;
+    source.connect(analyser);
+
+    timeData = new Uint8Array(analyser.fftSize);
+    freqData = new Uint8Array(analyser.frequencyBinCount);
+
+    voicePaused = false;
+    wasVoiceActive = false;
+    activeRings = [];
+    lastRingSpawnTime = 0;
+    lastRingColor = null;
+    resetLineState();
+
+    updateVoicePauseUI();
+    updateVoiceStyleUI();
+    voiceHud.classList.add('show');
+    voiceMenuControls.classList.add('show');
+    voiceLoop();
+    return true;
+  } catch (err) {
+    console.error(err);
+    showToast('マイクの使用が許可されませんでした', true);
+    return false;
+  }
+}
+
+function stopVoiceEngine() {
+  if (voiceRafId) {
+    cancelAnimationFrame(voiceRafId);
+    voiceRafId = null;
+  }
+  if (micStream) {
+    micStream.getTracks().forEach(t => t.stop());
+    micStream = null;
+  }
+  if (audioCtx) {
+    audioCtx.close().catch(() => {});
+    audioCtx = null;
+  }
+  analyser = null;
+  activeRings = [];
+  voiceHud.classList.remove('show');
+  voiceMenuControls.classList.remove('show');
+}
+
+function updateVoicePauseUI() {
+  btnVoicePause.textContent = voicePaused ? '再開' : '一時停止';
+  btnVoicePause.classList.toggle('paused', voicePaused);
+  voiceDot.classList.toggle('paused', voicePaused);
+  if (voicePaused) {
+    voiceDot.classList.remove('active');
+    voiceStatusText.textContent = '停止中';
+  }
+}
+
+function updateVoiceStyleUI() {
+  btnVoiceStyleToggle.textContent = voiceStyle === 'ring' ? '🌊 声紋リング' : '〰️ 声の5本ライン';
+  document.querySelectorAll('#homeVoiceStyleRow .voice-style-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.vstyle === voiceStyle);
+  });
+}
+
+function voiceLoop() {
+  if (!isPlaying || inputMode !== 'voice' || !analyser) return;
+
+  analyser.getByteTimeDomainData(timeData);
+  analyser.getByteFrequencyData(freqData);
+
+  let sumSq = 0;
+  for (let i = 0; i < timeData.length; i++) {
+    const v = (timeData[i] - 128) / 128;
+    sumSq += v * v;
+  }
+  const rms = Math.sqrt(sumSq / timeData.length);
+  const volumeLevel = Math.min(100, rms * 380);
+  voiceMeterFill.style.width = volumeLevel.toFixed(1) + '%';
+
+  if (voicePaused || hexPanel.classList.contains('show')) {
+    voiceDot.classList.remove('active');
+    voiceStatusText.textContent = voicePaused ? '停止中' : '選択中';
+    voiceRafId = requestAnimationFrame(voiceLoop);
+    return;
+  }
+
+  const isLoud = volumeLevel >= voiceThreshold;
+
+  // 声の高さ（周波数重心：0.0=低い 〜 1.0=高い）
+  let weightedSum = 0;
+  let magSum = 0;
+  const maxBin = Math.min(freqData.length, 160);
+  for (let i = 2; i < maxBin; i++) {
+    const mag = freqData[i];
+    weightedSum += i * mag;
+    magSum += mag;
+  }
+  const centroidBin = magSum > 0 ? weightedSum / magSum : 25;
+  const pitchNorm = Math.max(0, Math.min(1, (centroidBin - 6) / 60));
+  const intensity = isLoud
+    ? Math.min(1, (volumeLevel - voiceThreshold) / Math.max(12, 85 - voiceThreshold))
+    : 0;
+
+  if (isLoud) {
+    voiceDot.classList.add('active');
+    voiceStatusText.textContent = '反応中';
+  } else {
+    voiceDot.classList.remove('active');
+    voiceStatusText.textContent = '待機中';
+  }
+
+  // =========================================
+  // パターンA：🌊 声紋リング（ランダムな位置で発生）
+  // =========================================
+  if (voiceStyle === 'ring') {
+    const now = performance.now();
+    const maxScreenR = Math.hypot(width, height) * 0.48;
+    const scale = width / window.innerWidth;
+
+    if (isLoud && (!wasVoiceActive || now - lastRingSpawnTime > 280)) {
+      // 画面内のランダムな位置（端すぎない 15%〜85% の範囲）に決定
+      const rx = width * (0.15 + Math.random() * 0.70);
+      const ry = height * (0.15 + Math.random() * 0.70);
+
+      // 中心に前回とは違う色のインクを1滴落としてから波紋で広げる
+      dropFreshCenterInk(rx, ry, intensity);
+
+      const petals = Math.round(4 + pitchNorm * 10);
+      const basePhase = Math.random() * Math.PI * 2;
+      const basePush = (10 + intensity * 22) * scale;
+      const bandW = (getCurrentBrushRadius() * 0.52) * scale;
+      const swirlDir = Math.random() < 0.5 ? 1 : -1;
+
+      for (let k = 0; k < 3; k++) {
+        activeRings.push({
+          x: rx,
+          y: ry,
+          r: (14 + k * 36) * scale,
+          maxR: maxScreenR,
+          speed: (8 + intensity * 12) * scale,
+          bandW: Math.max(14, bandW),
+          strength: basePush * (1 - k * 0.16),
+          petals: petals,
+          phase: basePhase + k * 0.6,
+          swirlDir: swirlDir
+        });
+      }
+      if (activeRings.length > 6) {
+        activeRings.splice(0, activeRings.length - 6);
+      }
+      lastRingSpawnTime = now;
+    }
+
+    for (let i = activeRings.length - 1; i >= 0; i--) {
+      const ring = activeRings[i];
+      applyVoiceRingBand(
+        ring.x,
+        ring.y,
+        ring.r,
+        ring.bandW,
+        ring.strength,
+        ring.petals,
+        ring.phase,
+        ring.swirlDir
+      );
+      ring.r += ring.speed;
+      ring.strength *= 0.962;
+
+      if (ring.r > ring.maxR || ring.strength < 1.2) {
+        activeRings.splice(i, 1);
+      }
+    }
+  }
+
+  // =========================================
+  // パターンB：〰️ 声の5本ライン（常に5本が並走・無音は横一直線・音で波打つ）
+  // =========================================
+  else if (voiceStyle === 'line') {
+    const scale = width / window.innerWidth;
+    const speedX = (5.0 + intensity * 4.5) * scale;
+    lineState.x += speedX;
+
+    // 無音時は振幅0（5本ともまっすぐ横一直線）、発声時は音量に応じた高さ＆声の高さに応じた周期
+    const waveAmp = isLoud ? (14 + intensity * (height * 0.11)) : 0;
+    const waveFreq = isLoud ? (0.18 + pitchNorm * 0.68) : 0;
+    lineState.phase += waveFreq;
+
+    const currentPoints = [];
+    for (let i = 0; i < LINE_COUNT; i++) {
+      const baseY = ((i + 0.5) / LINE_COUNT) * height;
+      const offsetY = Math.sin(lineState.phase + i * 0.55) * waveAmp;
+      const cy = Math.max(6, Math.min(height - 6, baseY + offsetY));
+      currentPoints.push({ x: lineState.x, y: cy });
+    }
+
+    if (lineState.prevPoints) {
+      const baseRadius = getCurrentBrushRadius();
+      const radius = isLoud ? Math.max(24, baseRadius * 0.68) : Math.max(18, baseRadius * 0.45);
+
+      for (let i = 0; i < LINE_COUNT; i++) {
+        const p0 = lineState.prevPoints[i];
+        const p1 = currentPoints[i];
+        const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+        const stepSize = Math.max(4, radius * scale * 0.3);
+        const steps = Math.max(1, Math.ceil(dist / stepSize));
+
+        for (let s = 1; s <= steps; s++) {
+          const t0 = (s - 1) / steps;
+          const t1 = s / steps;
+          const x0 = p0.x + (p1.x - p0.x) * t0;
+          const y0 = p0.y + (p1.y - p0.y) * t0;
+          const x1 = p0.x + (p1.x - p0.x) * t1;
+          const y1 = p0.y + (p1.y - p0.y) * t1;
+          smearInk(x0, y0, x1, y1, radius, isLoud ? 0.90 : 0.72);
+        }
+      }
+    }
+
+    lineState.prevPoints = currentPoints;
+
+    // 右端まで行ったら左端から繰り返す
+    if (lineState.x > width) {
+      resetLineState();
+    }
+  }
+
+  wasVoiceActive = isLoud;
+  voiceRafId = requestAnimationFrame(voiceLoop);
+}
+
+// =========================================
+// ポインターイベント（スライドタッチ）
+// =========================================
+function toCanvasCoord(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (clientX - rect.left) * (width / rect.width),
+    y: (clientY - rect.top) * (height / rect.height)
+  };
+}
+
+function handlePointerDown(e) {
+  if (!isPlaying || inputMode !== 'touch') return;
+  const p = toCanvasCoord(e.clientX, e.clientY);
+  activePointers.set(e.pointerId, p);
+}
+
+function handlePointerMove(e) {
+  if (!isPlaying || inputMode !== 'touch' || !activePointers.has(e.pointerId)) return;
+  const prev = activePointers.get(e.pointerId);
+  const curr = toCanvasCoord(e.clientX, e.clientY);
+
+  const currentRadius = getCurrentBrushRadius();
+  const dist = Math.hypot(curr.x - prev.x, curr.y - prev.y);
+  const stepSize = Math.max(4, currentRadius * (width / window.innerWidth) * 0.22);
+  const steps = Math.max(1, Math.ceil(dist / stepSize));
+
+  for (let s = 1; s <= steps; s++) {
+    const t0 = (s - 1) / steps;
+    const t1 = s / steps;
+    const x0 = prev.x + (curr.x - prev.x) * t0;
+    const y0 = prev.y + (curr.y - prev.y) * t0;
+    const x1 = prev.x + (curr.x - prev.x) * t1;
+    const y1 = prev.y + (curr.y - prev.y) * t1;
+    smearInk(x0, y0, x1, y1, currentRadius, 0.9);
+  }
+
+  activePointers.set(e.pointerId, curr);
+}
+
+function handlePointerUp(e) {
+  activePointers.delete(e.pointerId);
+}
+
+canvas.addEventListener('pointerdown', handlePointerDown);
+window.addEventListener('pointermove', handlePointerMove);
+window.addEventListener('pointerup', handlePointerUp);
+window.addEventListener('pointercancel', handlePointerUp);
+window.addEventListener('resize', resize);
+
+// メニューバー外の「🎨 インクを足す」ボタン（偶然タッチOK）
+btnQuickDrop.addEventListener('click', () => {
+  addMoreDrops(getUsablePalette(), 14);
+});
+
+// メニュー開閉（閉じているときは３タップで開く、開いているときは１タップで閉じる）
+function setMenuOpen(open) {
+  menuOpen = open;
+  controlsMenu.classList.toggle('open', menuOpen);
+  menuBtnLabel.textContent = menuOpen ? '▼ メニューをとじる' : '３タップでメニュー';
+  if (!menuOpen) {
+    hexPanel.classList.remove('show');
+  }
+}
+
+btnToggleMenu.addEventListener('click', () => {
+  if (menuOpen) {
+    setMenuOpen(false);
+    return;
+  }
+
+  menuTapCount++;
+  clearTimeout(menuTapTimer);
+
+  if (menuTapCount >= 3) {
+    menuTapCount = 0;
+    setMenuOpen(true);
+  } else {
+    menuTapTimer = setTimeout(() => {
+      menuTapCount = 0;
+    }, 1200);
+  }
+});
+
+// プレイ中：声のパターン切替（波紋 ⇔ 5本ライン）
+btnVoiceStyleToggle.addEventListener('click', () => {
+  voiceStyle = voiceStyle === 'ring' ? 'line' : 'ring';
+  activeRings = [];
+  resetLineState();
+  updateVoiceStyleUI();
+  showToast(voiceStyle === 'ring' ? '🌊 声紋リングに切り替えました' : '〰️ 声の5本ラインに切り替えました');
+});
+
+// 声モードの一時停止・感度調整
+btnVoicePause.addEventListener('click', () => {
+  voicePaused = !voicePaused;
+  updateVoicePauseUI();
+});
+
+sensSlider.addEventListener('input', (e) => {
+  voiceThreshold = Number(e.target.value);
+  voiceThresholdMark.style.left = voiceThreshold + '%';
+});
+
+// ① 背景 白・黒ボタン
+btnBgWhite.addEventListener('click', () => setCanvasBgColor('#FFFFFF', true));
+btnBgBlack.addEventListener('click', () => setCanvasBgColor('#000000', true));
+
+// ② ホーム画面のテーマ選択
+document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    colorTheme = btn.dataset.theme;
+
+    if (colorTheme === 'custom') {
+      homeHexWrap.classList.add('show');
+    } else {
+      homeHexWrap.classList.remove('show');
+    }
+    splatterCanvas();
+  });
+});
+
+// ホーム内・自分色パレットの黒・クリア
+document.getElementById('btnHomeBlackInk').addEventListener('click', () => {
+  toggleHomeCustomInk('#000000');
+});
+
+document.getElementById('btnHomeClearHex').addEventListener('click', () => {
+  customSelectedColors = [];
+  document.getElementById('btnHomeBlackInk').classList.remove('active');
+  syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
+  splatterCanvas();
+});
+
+// ③ ホーム画面の太さ選択
+document.querySelectorAll('#homeBrushRow .brush-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#homeBrushRow .brush-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    brushMode = btn.dataset.brush;
+  });
+});
+
+// ④ 操作モード選択（スライドタッチ / 声）
+document.querySelectorAll('#homeModeRow .mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#homeModeRow .mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    inputMode = btn.dataset.mode;
+    voiceSubBox.classList.toggle('show', inputMode === 'voice');
+  });
+});
+
+// ホーム画面：声の模様パターン選択
+document.querySelectorAll('#homeVoiceStyleRow .voice-style-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    voiceStyle = btn.dataset.vstyle;
+    updateVoiceStyleUI();
+  });
+});
+
+// スタートボタン
+document.getElementById('btnStart').addEventListener('click', async () => {
+  isPlaying = true;
+  if (inputMode === 'voice') {
+    const ok = await startVoiceEngine();
+    if (!ok) {
+      isPlaying = false;
+      return;
+    }
+  } else {
+    stopVoiceEngine();
+  }
+
+  homeScreen.classList.add('hidden');
+  bottomUi.style.display = 'flex';
+  setMenuOpen(false);
+});
+
+// ホームへ戻るボタン
+document.getElementById('btnHome').addEventListener('click', () => {
+  isPlaying = false;
+  stopVoiceEngine();
+  setMenuOpen(false);
+  hexPanel.classList.remove('show');
+  bottomUi.style.display = 'none';
+  homeScreen.classList.remove('hidden');
+});
+
+// プレイ中（メニュー内）：インクを足す（色えらび）ボタン
+document.getElementById('btnDrop').addEventListener('click', () => {
+  addSelectedColors = [...getActivePalette()];
+  document.getElementById('btnAddBlackInk').classList.toggle('active', addSelectedColors.includes('#000000'));
+  syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
+  hexPanel.classList.add('show');
+});
+
+// プレイ中：パレット操作
+document.getElementById('btnCloseHex').addEventListener('click', () => {
+  hexPanel.classList.remove('show');
+});
+
+document.getElementById('btnAddBlackInk').addEventListener('click', () => {
+  const idx = addSelectedColors.indexOf('#000000');
+  if (idx >= 0) addSelectedColors.splice(idx, 1);
+  else addSelectedColors.push('#000000');
+  document.getElementById('btnAddBlackInk').classList.toggle('active', addSelectedColors.includes('#000000'));
+  syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
+});
+
+document.getElementById('btnClearHex').addEventListener('click', () => {
+  addSelectedColors = [];
+  document.getElementById('btnAddBlackInk').classList.remove('active');
+  syncPaletteUI(hexGrid, hexPreview, addSelectedColors);
+});
+
+btnApplyHex.addEventListener('click', () => {
+  hexPanel.classList.remove('show');
+  if (colorTheme === 'custom') {
+    customSelectedColors = [...addSelectedColors];
+    document.getElementById('btnHomeBlackInk').classList.toggle('active', customSelectedColors.includes('#000000'));
+    syncPaletteUI(homeHexGrid, homeHexPreview, customSelectedColors);
+  }
+  addMoreDrops(addSelectedColors, 18);
+});
+
+// 画像保存（PNG）
+document.getElementById('btnSave').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.download = `marble-ink-${Date.now()}.png`;
+  link.href = canvas.toDataURL('image/png');
+  link.click();
+  showToast('画像を保存しました！');
+});
+
+// 起動
+buildAllPalettes();
+resize();
