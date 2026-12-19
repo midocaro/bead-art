@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.10</title>
+  <title>マーブルインク・アート v1.11</title>
   <style>
     * {
       box-sizing: border-box;
@@ -63,7 +63,7 @@
       justify-content: center;
       align-items: center;
       padding: 16px;
-      background: rgba(16, 20, 30, 0.22);
+      background: rgba(16, 20, 30, 0.14);
       backdrop-filter: blur(1px);
       transition: opacity 0.25s ease, visibility 0.25s ease;
     }
@@ -510,7 +510,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.10</div>
+    <div class="app-title">マーブルインク・アート v1.11</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -520,7 +520,7 @@
   <!-- ホーム画面（背景に選択中の色がそのまま表示される） -->
   <div class="home-screen" id="homeScreen">
     <div class="home-card">
-      <h1 class="home-title">マーブルインク・アート v1.10</h1>
+      <h1 class="home-title">マーブルインク・アート v1.11</h1>
       <p class="home-subtitle">キャンパスの色・テーマ・太さをえらんでスタートしよう</p>
 
       <!-- ① キャンパスの色（白・黒・六角形パレット） -->
@@ -742,8 +742,8 @@
       }
     }
 
-    // 背景色を変更して即時反映（どのテーマでも背景＋インクを再描画）
-    function setCanvasBgColor(hex) {
+    // 背景色を変更して即時反映
+    function setCanvasBgColor(hex, shouldRedraw = true) {
       canvasBgColor = hex.toUpperCase();
       currentBgDot.style.backgroundColor = canvasBgColor;
       btnBgWhite.classList.toggle('active', canvasBgColor === '#FFFFFF');
@@ -755,15 +755,18 @@
 
       document.body.style.backgroundColor = canvasBgColor;
       canvas.style.backgroundColor = canvasBgColor;
-      splatterCanvas();
+      if (shouldRedraw) {
+        splatterCanvas();
+      }
     }
 
     function buildAllPalettes() {
       // ① キャンパスの色（背景のじの色）用パレット
       createHexPalette(bgHexGrid, (hex) => {
-        setCanvasBgColor(hex);
+        setCanvasBgColor(hex, true);
       });
-      setCanvasBgColor('#FFFFFF');
+      // 初期化時はまだcanvasサイズ未確定なのでUIだけ更新
+      setCanvasBgColor('#FFFFFF', false);
 
       // ② ホーム画面「自分色」インクパレット
       createHexPalette(homeHexGrid, (hex) => {
@@ -847,6 +850,7 @@
     }
 
     function splatterCanvas() {
+      if (width <= 0 || height <= 0) return;
       const palette = getActivePalette();
 
       document.body.style.backgroundColor = canvasBgColor;
@@ -892,6 +896,7 @@
     }
 
     function dropSingleColorCluster(hex, count = 8) {
+      if (width <= 0 || height <= 0) return;
       for (let i = 0; i < count; i++) {
         const cx = Math.random() * width;
         const cy = Math.random() * height;
@@ -922,7 +927,7 @@
     }
 
     function addMoreDrops(palette, count = 18) {
-      if (!palette || palette.length === 0) return;
+      if (width <= 0 || height <= 0 || !palette || palette.length === 0) return;
       for (let i = 0; i < count; i++) {
         const cx = Math.random() * width;
         const cy = Math.random() * height;
@@ -934,6 +939,7 @@
     }
 
     function syncImageBuffer() {
+      if (width <= 0 || height <= 0) return;
       imgData = ctx.getImageData(0, 0, width, height);
       pixels = imgData.data;
       tempPixels = new Uint8ClampedArray(pixels);
@@ -1098,8 +1104,8 @@
     });
 
     // ① 背景 白・黒ボタン
-    btnBgWhite.addEventListener('click', () => setCanvasBgColor('#FFFFFF'));
-    btnBgBlack.addEventListener('click', () => setCanvasBgColor('#000000'));
+    btnBgWhite.addEventListener('click', () => setCanvasBgColor('#FFFFFF', true));
+    btnBgBlack.addEventListener('click', () => setCanvasBgColor('#000000', true));
 
     // ② ホーム画面のテーマ選択
     document.querySelectorAll('#homeThemeGrid .theme-btn').forEach(btn => {
@@ -1203,7 +1209,7 @@
       setTimeout(() => toast.classList.remove('show'), 1800);
     });
 
-    // 起動
+    // 起動（パレット生成 → リサイズ＆初回描画）
     buildAllPalettes();
     resize();
   </script>
