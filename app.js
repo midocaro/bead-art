@@ -47,6 +47,8 @@ const btnPaintOpen = document.getElementById('btnPaintOpen');
 const btnCurtainRemove = document.getElementById('btnCurtainRemove');
 const curtainOpacityLabel = document.getElementById('curtainOpacityLabel');
 const curtainOpacitySlider = document.getElementById('curtainOpacitySlider');
+const curtainSizeLabel = document.getElementById('curtainSizeLabel');
+const curtainSizeSlider = document.getElementById('curtainSizeSlider');
 
 // 声モード関連UI
 const voiceHud = document.getElementById('voiceHud');
@@ -124,6 +126,7 @@ let curtainMode = 'scratch'; // 'scratch'（幕を削る） | 'paint'（作品�
 let curtainPickerMode = 'scratch'; // パレットを開いたときの目的
 let curtainColor = '#000000';
 let curtainOpacity = 1.0;
+let curtainBrushScale = 0.80; // スライダー 15〜200 → 0.15〜2.0（太さ倍率）
 
 let width = 0;
 let height = 0;
@@ -178,6 +181,9 @@ function updateCurtainUI() {
   curtainOpacityLabel.style.display = curtainActive ? 'inline-block' : 'none';
   curtainOpacityLabel.textContent = isPaint ? '描く濃さ' : '幕の濃さ';
   curtainOpacitySlider.style.display = curtainActive ? 'inline-block' : 'none';
+  curtainSizeLabel.style.display = curtainActive ? 'inline-block' : 'none';
+  curtainSizeLabel.textContent = isPaint ? '描く太さ' : '削る太さ';
+  curtainSizeSlider.style.display = curtainActive ? 'inline-block' : 'none';
   // 幕／お絵かき中はメニュー外の「🎨 インクを足す」ボタンを隠す
   btnQuickDrop.style.display = curtainActive ? 'none' : 'flex';
 }
@@ -222,11 +228,12 @@ function removeCurtain() {
 function scratchCurtainStroke(x0, y0, x1, y1, radius) {
   if (!curtainActive || width <= 0 || height <= 0) return;
   const scale = width / window.innerWidth;
-  const r = Math.max(8, radius * scale * 0.72);
+  // 「太さ」スライダーをそのまま反映（基本太さ × スライダー倍率）
+  const r = Math.max(4, 34 * curtainBrushScale * scale);
   const dx = x1 - x0;
   const dy = y1 - y0;
   const dist = Math.hypot(dx, dy);
-  const steps = Math.max(1, Math.ceil(dist / Math.max(3, r * 0.32)));
+  const steps = Math.max(1, Math.ceil(dist / Math.max(2, r * 0.32)));
 
   curtainCtx.save();
   if (curtainMode === 'paint') {
@@ -1576,6 +1583,10 @@ btnCurtainRemove.addEventListener('click', () => {
 curtainOpacitySlider.addEventListener('input', (e) => {
   curtainOpacity = Number(e.target.value) / 100;
   curtainCanvas.style.opacity = curtainOpacity;
+});
+
+curtainSizeSlider.addEventListener('input', (e) => {
+  curtainBrushScale = Number(e.target.value) / 100;
 });
 
 // 画像保存（PNG：幕が出ている場合は下のマーブル模様＋幕を合成保存）
