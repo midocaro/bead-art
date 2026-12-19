@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>マーブルインク・アート v1.1</title>
+  <title>マーブルインク・アート v1.2</title>
   <style>
     * {
       box-sizing: border-box;
@@ -67,41 +67,100 @@
       max-width: calc(100% - 20px);
     }
 
-    /* カスタム色選択バー */
-    .custom-bar {
+    /* 六角形カラーパレット（ポップアップ） */
+    .hex-panel {
       display: none;
-      flex-wrap: wrap;
-      justify-content: center;
+      flex-direction: column;
       align-items: center;
-      gap: 6px;
-      padding: 8px 12px;
-      background: rgba(20, 23, 32, 0.88);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: 16px;
-      backdrop-filter: blur(10px);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      gap: 8px;
+      padding: 12px 16px;
+      background: rgba(242, 244, 248, 0.96);
+      color: #1f2430;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      border-radius: 20px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     }
 
-    .custom-bar.show {
+    .hex-panel.show {
       display: flex;
     }
 
-    .color-chip {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.25);
-      cursor: pointer;
-      opacity: 0.35;
-      transform: scale(0.9);
-      transition: transform 0.12s ease, opacity 0.12s ease, border-color 0.12s ease;
+    .hex-panel-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #2b3140;
     }
 
-    .color-chip.selected {
-      opacity: 1;
-      transform: scale(1.06);
-      border-color: #ffffff;
-      box-shadow: 0 0 0 2px rgba(79, 140, 255, 0.8);
+    .hex-grid {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0px;
+      padding: 4px 2px;
+    }
+
+    .hex-row {
+      display: flex;
+      justify-content: center;
+      margin-top: -5px;
+    }
+
+    .hex-row:first-child {
+      margin-top: 0;
+    }
+
+    .hex-cell {
+      width: 24px;
+      height: 27px;
+      margin: 0 1px;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      transition: transform 0.1s ease, filter 0.1s ease;
+      position: relative;
+      background: #cccccc;
+    }
+
+    .hex-cell:hover {
+      transform: scale(1.18);
+      z-index: 2;
+      filter: brightness(1.06);
+    }
+
+    .hex-cell.selected {
+      transform: scale(1.12);
+      z-index: 3;
+      box-shadow: inset 0 0 0 3px #111111;
+      outline: 2px solid #ffffff;
+    }
+
+    .hex-selected-preview {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      max-width: 260px;
+    }
+
+    .preview-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(0, 0, 0, 0.35);
+    }
+
+    .hex-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     /* メインコントロールパネル */
@@ -112,7 +171,7 @@
       align-items: center;
       gap: 6px 8px;
       padding: 8px 12px;
-      background: rgba(20, 23, 32, 0.82);
+      background: rgba(20, 23, 32, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.2);
       border-radius: 18px;
       backdrop-filter: blur(10px);
@@ -135,7 +194,7 @@
       white-space: nowrap;
     }
 
-    button {
+    button.ctrl-btn {
       border: none;
       border-radius: 9px;
       padding: 6px 10px;
@@ -148,11 +207,11 @@
       white-space: nowrap;
     }
 
-    button:active {
+    button.ctrl-btn:active {
       transform: scale(0.94);
     }
 
-    button.active {
+    button.ctrl-btn.active {
       background: #4f8cff;
       color: #ffffff;
       box-shadow: 0 2px 8px rgba(79, 140, 255, 0.45);
@@ -161,8 +220,20 @@
     button.btn-apply {
       background: #4f8cff;
       color: #ffffff;
-      padding: 6px 12px;
-      margin-left: 4px;
+      padding: 6px 14px;
+    }
+
+    button.btn-clear {
+      background: #6b7280;
+      color: #ffffff;
+      padding: 6px 10px;
+    }
+
+    button.btn-close-hex {
+      background: #d1d5db;
+      color: #1f2430;
+      padding: 4px 10px;
+      font-size: 0.75rem;
     }
 
     button.btn-drop {
@@ -216,13 +287,16 @@
         padding: 6px 8px;
         gap: 5px;
       }
-      button {
+      button.ctrl-btn {
         padding: 5px 8px;
         font-size: 0.74rem;
       }
-      .color-chip {
-        width: 24px;
-        height: 24px;
+      .hex-cell {
+        width: 19px;
+        height: 22px;
+      }
+      .hex-row {
+        margin-top: -4px;
       }
     }
   </style>
@@ -230,7 +304,7 @@
 <body>
 
   <div class="app-header">
-    <div class="app-title">マーブルインク・アート v1.1</div>
+    <div class="app-title">マーブルインク・アート v1.2</div>
   </div>
 
   <div id="toast" class="toast">画像を保存しました！</div>
@@ -238,11 +312,18 @@
   <canvas id="canvas"></canvas>
 
   <div class="bottom-ui">
-    <!-- 自分で選ぶカスタム色バー -->
-    <div class="custom-bar" id="customBar">
-      <span class="ctrl-label">使う色をタップ：</span>
-      <div id="chipContainer" style="display:flex; flex-wrap:wrap; gap:6px; justify-content:center;"></div>
-      <button type="button" id="btnApplyCustom" class="btn-apply">この色で垂らす</button>
+    <!-- 六角形カラーパレット -->
+    <div class="hex-panel" id="hexPanel">
+      <div class="hex-panel-header">
+        <span>使う色(C)をタップして選ぼう</span>
+        <button type="button" id="btnCloseHex" class="ctrl-btn btn-close-hex">閉じる</button>
+      </div>
+      <div class="hex-grid" id="hexGrid"></div>
+      <div class="hex-selected-preview" id="hexPreview"></div>
+      <div class="hex-actions">
+        <button type="button" id="btnClearHex" class="ctrl-btn btn-clear">クリア</button>
+        <button type="button" id="btnApplyCustom" class="ctrl-btn btn-apply">この色で垂らす</button>
+      </div>
     </div>
 
     <!-- メインコントロール -->
@@ -250,26 +331,27 @@
       <!-- 混ぜる太さ -->
       <div class="ctrl-group">
         <span class="ctrl-label">太さ</span>
-        <button type="button" data-brush="36">細</button>
-        <button type="button" data-brush="65" class="active">中</button>
-        <button type="button" data-brush="105">太</button>
+        <button type="button" class="ctrl-btn" data-brush="36">細</button>
+        <button type="button" class="ctrl-btn active" data-brush="65">中</button>
+        <button type="button" class="ctrl-btn" data-brush="105">太</button>
       </div>
 
       <!-- インクのテーマ -->
       <div class="ctrl-group">
         <span class="ctrl-label">色</span>
-        <button type="button" data-theme="primary" class="active">原色</button>
-        <button type="button" data-theme="vivid">ビビッド</button>
-        <button type="button" data-theme="pastel">パステル</button>
-        <button type="button" data-theme="ocean">海</button>
-        <button type="button" data-theme="sunset">夕焼け</button>
-        <button type="button" data-theme="custom">じぶん色</button>
+        <button type="button" class="ctrl-btn active" data-theme="primary">原色</button>
+        <button type="button" class="ctrl-btn" data-theme="sakura">桜</button>
+        <button type="button" class="ctrl-btn" data-theme="vivid">ビビッド</button>
+        <button type="button" class="ctrl-btn" data-theme="pastel">パステル</button>
+        <button type="button" class="ctrl-btn" data-theme="ocean">海</button>
+        <button type="button" class="ctrl-btn" data-theme="sunset">夕焼け</button>
+        <button type="button" class="ctrl-btn" data-theme="custom">じぶん色</button>
       </div>
 
       <!-- アクション -->
-      <button type="button" id="btnDrop" class="btn-drop">インクを足す</button>
-      <button type="button" id="btnReset" class="btn-reset">新しく垂らす</button>
-      <button type="button" id="btnSave" class="btn-save">保存</button>
+      <button type="button" id="btnDrop" class="ctrl-btn btn-drop">インクを足す</button>
+      <button type="button" id="btnReset" class="ctrl-btn btn-reset">新しく垂らす</button>
+      <button type="button" id="btnSave" class="ctrl-btn btn-save">保存</button>
     </div>
   </div>
 
@@ -277,74 +359,122 @@
     const canvas = document.getElementById('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     const toast = document.getElementById('toast');
-    const customBar = document.getElementById('customBar');
-    const chipContainer = document.getElementById('chipContainer');
+    const hexPanel = document.getElementById('hexPanel');
+    const hexGrid = document.getElementById('hexGrid');
+    const hexPreview = document.getElementById('hexPreview');
 
     // 設定パラメータ
-    let brushRadius = 65;       // 混ぜるブラシ半径
-    let colorTheme = 'primary'; // デフォルトをはっきりした原色に設定
+    let brushRadius = 65;
+    let colorTheme = 'primary';
 
     const PALETTES = {
       primary: ['#E60012', '#0068B7', '#FFD900', '#009944', '#FF7F00', '#7E2FA0'],
+      sakura:  ['#FFFFFF', '#FFF0F5', '#FFD6E7', '#FFB7C5', '#FF8FAB', '#F4ACB7', '#E6E6FA', '#D8F3DC'],
       vivid:   ['#FF3E6C', '#FF9F1C', '#FFEA00', '#06D6A0', '#118AB2', '#7B2CBF', '#00F5D4', '#FFFFFF'],
       pastel:  ['#FFB5A7', '#FCD5CE', '#F8EDEB', '#B8F2E6', '#AED9E0', '#E2C2FF', '#FFF1A8', '#FFC8DD'],
       ocean:   ['#03045E', '#0077B6', '#00B4D8', '#48CAE4', '#90E0EF', '#CAF0F8', '#023E8A', '#64DFDF'],
       sunset:  ['#540D6E', '#EE4266', '#FF6B35', '#FFD23F', '#F7C59F', '#B5179E', '#FF9F1C', '#FFF3B0']
     };
 
-    // 「じぶん色」で選べるカラー候補
-    const CUSTOM_OPTIONS = [
-      { name: '赤',   hex: '#E60012', selected: true },
-      { name: '青',   hex: '#0068B7', selected: true },
-      { name: '黄',   hex: '#FFD900', selected: true },
-      { name: '緑',   hex: '#009944', selected: true },
-      { name: 'オレンジ', hex: '#FF7F00', selected: false },
-      { name: '紫',   hex: '#7E2FA0', selected: false },
-      { name: 'ピンク', hex: '#FF3E9D', selected: false },
-      { name: '水色', hex: '#00B4D8', selected: false },
-      { name: '白',   hex: '#FFFFFF', selected: false },
-      { name: '黒',   hex: '#1A1A1A', selected: false }
-    ];
+    // 「じぶん色」の初期選択色（原色4色）
+    let customSelectedColors = ['#E60012', '#0068B7', '#FFD900', '#009944'];
 
     let width = 0;
     let height = 0;
     let imgData = null;
     let pixels = null;
     let tempPixels = null;
-
-    // ポインター管理（マルチタッチ対応）
     const activePointers = new Map();
 
-    // カスタムカラーチップを生成
-    function renderCustomChips() {
-      chipContainer.innerHTML = '';
-      CUSTOM_OPTIONS.forEach((opt) => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'color-chip' + (opt.selected ? ' selected' : '');
-        chip.style.backgroundColor = opt.hex;
-        chip.title = opt.name;
-        chip.addEventListener('click', () => {
-          const selectedCount = CUSTOM_OPTIONS.filter(c => c.selected).length;
-          // 最低1色は残す
-          if (opt.selected && selectedCount <= 1) return;
-          opt.selected = !opt.selected;
-          chip.classList.toggle('selected', opt.selected);
-        });
-        chipContainer.appendChild(chip);
+    // 六角形ハニカム（蜂の巣）カラーパレットを生成（半径6層・127色）
+    function buildHexPalette() {
+      hexGrid.innerHTML = '';
+      const R = 5; // 行の広がり（合計11行）
+
+      for (let q = -R; q <= R; q++) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'hex-row';
+        const rowCount = (2 * R + 1) - Math.abs(q);
+        const startX = -((rowCount - 1) / 2);
+
+        for (let i = 0; i < rowCount; i++) {
+          const x = startX + i;
+          const y = q;
+          // 中心からの距離と角度で、画像と同じように中心=白・外周=鮮やかな色相環になるよう計算
+          const dist = Math.hypot(x * 0.96, y * 1.04) / R;
+          let angle = Math.atan2(y, x) * (180 / Math.PI);
+          // 角度のオフセット（右=マゼンタ、上=青、左=緑、下=赤・黄に寄せる）
+          const hue = (angle + 360 + 35) % 360;
+
+          let hex;
+          if (dist < 0.08) {
+            hex = '#FFFFFF';
+          } else {
+            const sat = Math.min(100, 35 + dist * 65);
+            // 中心に近いほど明るく、外周にいくほど濃く深い色
+            const light = Math.max(18, 96 - dist * 58);
+            hex = hslToHex(hue, sat, light);
+          }
+
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'hex-cell';
+          cell.style.backgroundColor = hex;
+          cell.dataset.hex = hex;
+          if (customSelectedColors.includes(hex)) {
+            cell.classList.add('selected');
+          }
+
+          cell.addEventListener('click', () => {
+            const idx = customSelectedColors.indexOf(hex);
+            if (idx >= 0) {
+              if (customSelectedColors.length > 1) {
+                customSelectedColors.splice(idx, 1);
+                cell.classList.remove('selected');
+              }
+            } else {
+              customSelectedColors.push(hex);
+              cell.classList.add('selected');
+            }
+            updateHexPreview();
+          });
+
+          rowDiv.appendChild(cell);
+        }
+        hexGrid.appendChild(rowDiv);
+      }
+      updateHexPreview();
+    }
+
+    function hslToHex(h, s, l) {
+      l /= 100;
+      const a = (s * Math.min(l, 1 - l)) / 100;
+      const f = (n) => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color).toString(16).padStart(2, '0');
+      };
+      return `#${f(0)}${f(8)}${f(4)}`.toUpperCase();
+    }
+
+    function updateHexPreview() {
+      hexPreview.innerHTML = '';
+      customSelectedColors.forEach(hex => {
+        const dot = document.createElement('span');
+        dot.className = 'preview-dot';
+        dot.style.backgroundColor = hex;
+        dot.title = hex;
+        hexPreview.appendChild(dot);
       });
     }
 
-    // 現在のテーマのカラー配列を取得
     function getActivePalette() {
       if (colorTheme === 'custom') {
-        const selected = CUSTOM_OPTIONS.filter(c => c.selected).map(c => c.hex);
-        return selected.length > 0 ? selected : ['#E60012'];
+        return customSelectedColors.length > 0 ? customSelectedColors : ['#E60012'];
       }
       return PALETTES[colorTheme] || PALETTES.primary;
     }
 
-    // リサイズとキャンバス初期化
     function resize() {
       const maxDim = 820;
       const scale = Math.min(1, maxDim / Math.max(window.innerWidth, window.innerHeight));
@@ -359,14 +489,12 @@
       splatterCanvas();
     }
 
-    // 画面いっぱいに無作為にカラフルなインクを垂らす
     function splatterCanvas() {
       const palette = getActivePalette();
 
       ctx.fillStyle = palette[0];
       ctx.fillRect(0, 0, width, height);
 
-      // 大きなベースインクを広げて隙間なく埋める
       const baseCount = 65;
       for (let i = 0; i < baseCount; i++) {
         const cx = Math.random() * width;
@@ -376,7 +504,6 @@
         drawInkDrop(cx, cy, r, color, 0.94);
       }
 
-      // 中〜小サイズのカラフルなインクを無作為に垂らす
       const dropCount = 90;
       for (let i = 0; i < dropCount; i++) {
         const cx = Math.random() * width;
@@ -389,7 +516,6 @@
       syncImageBuffer();
     }
 
-    // 1滴のインク（少しゆらぎのある円）を描く
     function drawInkDrop(cx, cy, r, color, alpha) {
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -410,7 +536,6 @@
       ctx.restore();
     }
 
-    // ランダムなインクを少し追加で垂らす
     function addMoreDrops(count = 14) {
       const palette = getActivePalette();
       for (let i = 0; i < count; i++) {
@@ -423,24 +548,18 @@
       syncImageBuffer();
     }
 
-    // ピクセルバッファを同期
     function syncImageBuffer() {
       imgData = ctx.getImageData(0, 0, width, height);
       pixels = imgData.data;
       tempPixels = new Uint8ClampedArray(pixels);
     }
 
-    /**
-     * 共通のインク混ぜ関数（マーブリング変形）
-     * 将来の「視線入力」「音声波紋」からもこの関数を呼ぶだけで同じように混ざります
-     */
     function smearInk(x0, y0, x1, y1, radius, strength = 0.85) {
       if (!pixels) return;
 
       const dx = x1 - x0;
       const dy = y1 - y0;
-      const moveDist = Math.hypot(dx, dy);
-      if (moveDist < 0.2) return;
+      if (Math.hypot(dx, dy) < 0.2) return;
 
       const scale = width / window.innerWidth;
       const r = radius * scale;
@@ -579,16 +698,27 @@
         colorTheme = btn.dataset.theme;
 
         if (colorTheme === 'custom') {
-          customBar.classList.add('show');
+          hexPanel.classList.add('show');
         } else {
-          customBar.classList.remove('show');
+          hexPanel.classList.remove('show');
           splatterCanvas();
         }
       });
     });
 
-    // 「この色で垂らす」ボタン
+    // 六角形パレット操作
+    document.getElementById('btnCloseHex').addEventListener('click', () => {
+      hexPanel.classList.remove('show');
+    });
+
+    document.getElementById('btnClearHex').addEventListener('click', () => {
+      customSelectedColors = ['#FFFFFF'];
+      document.querySelectorAll('.hex-cell').forEach(c => c.classList.remove('selected'));
+      updateHexPreview();
+    });
+
     document.getElementById('btnApplyCustom').addEventListener('click', () => {
+      hexPanel.classList.remove('show');
       splatterCanvas();
     });
 
@@ -614,7 +744,7 @@
     });
 
     // 起動
-    renderCustomChips();
+    buildHexPalette();
     resize();
   </script>
 </body>
